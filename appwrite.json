@@ -1,6 +1,832 @@
 {
   "projectId": "6b0d0ac0002cd4a650d0",
   "projectName": "carga",
+  "endpoint": "https://nyc.cloud.appwrite.io/v1",
+  "tablesDB": [
+    {
+      "$id": "carga",
+      "name": "carga",
+      "enabled": true
+    }
+  ],
+  "tables": [
+    {
+      "$id": "viagem",
+      "databaseId": "carga",
+      "name": "viagem",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "data",
+          "type": "string",
+          "size": 32,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "origem",
+          "type": "string",
+          "size": 128,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "format": "enum",
+          "elements": ["aberta", "encerrada"],
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_status",
+          "type": "key",
+          "columns": ["owner_id", "status"],
+          "orders": ["ASC", "ASC"]
+        },
+        {
+          "key": "idx_status",
+          "type": "key",
+          "columns": ["status"],
+          "orders": ["ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "parceiro",
+      "databaseId": "carga",
+      "name": "parceiro",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "tipo",
+          "type": "string",
+          "format": "enum",
+          "elements": ["cliente", "fornecedor"],
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "nome",
+          "type": "string",
+          "size": 160,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "nome_normalizado",
+          "type": "string",
+          "size": 160,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "apelidos",
+          "type": "string",
+          "size": 160,
+          "required": false,
+          "array": true,
+          "default": null
+        },
+        {
+          "key": "telefone",
+          "type": "string",
+          "size": 32,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "lat",
+          "type": "double",
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "lng",
+          "type": "double",
+          "required": false,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_tipo",
+          "type": "key",
+          "columns": ["owner_id", "tipo"],
+          "orders": ["ASC", "ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "compra",
+      "databaseId": "carga",
+      "name": "compra",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "viagem_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "parceiro_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "quantidade",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "preco_unit_centavos",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "format": "enum",
+          "elements": ["pendente", "confirmado", "cancelado"],
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_status",
+          "type": "key",
+          "columns": ["owner_id", "status"],
+          "orders": ["ASC", "ASC"]
+        },
+        {
+          "key": "idx_owner_viagem_status",
+          "type": "key",
+          "columns": ["owner_id", "viagem_id", "status"],
+          "orders": ["ASC", "ASC", "ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "gasto",
+      "databaseId": "carga",
+      "name": "gasto",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "viagem_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "categoria",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "valor_centavos",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "comprovante_file_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "format": "enum",
+          "elements": ["pendente", "confirmado", "cancelado"],
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_status",
+          "type": "key",
+          "columns": ["owner_id", "status"],
+          "orders": ["ASC", "ASC"]
+        },
+        {
+          "key": "idx_owner_viagem_status",
+          "type": "key",
+          "columns": ["owner_id", "viagem_id", "status"],
+          "orders": ["ASC", "ASC", "ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "venda",
+      "databaseId": "carga",
+      "name": "venda",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "viagem_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "parceiro_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "quantidade",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "preco_unit_centavos",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "valor_pago_centavos",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 0,
+          "default": 0
+        },
+        {
+          "key": "vencimento",
+          "type": "string",
+          "size": 32,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "format": "enum",
+          "elements": ["pendente", "confirmado", "cancelado"],
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_status",
+          "type": "key",
+          "columns": ["owner_id", "status"],
+          "orders": ["ASC", "ASC"]
+        },
+        {
+          "key": "idx_owner_viagem_status",
+          "type": "key",
+          "columns": ["owner_id", "viagem_id", "status"],
+          "orders": ["ASC", "ASC", "ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "pagamento",
+      "databaseId": "carga",
+      "name": "pagamento",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "venda_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "valor_centavos",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "data",
+          "type": "string",
+          "size": 32,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "origem",
+          "type": "string",
+          "format": "enum",
+          "elements": ["manual", "pix"],
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "format": "enum",
+          "elements": ["pendente", "confirmado", "cancelado"],
+          "required": false,
+          "array": false,
+          "default": "pendente"
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_venda",
+          "type": "key",
+          "columns": ["owner_id", "venda_id"],
+          "orders": ["ASC", "ASC"]
+        },
+        {
+          "key": "idx_owner_status",
+          "type": "key",
+          "columns": ["owner_id", "status"],
+          "orders": ["ASC", "ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "perda",
+      "databaseId": "carga",
+      "name": "perda",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "viagem_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "quantidade",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "motivo",
+          "type": "string",
+          "size": 255,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "format": "enum",
+          "elements": ["pendente", "confirmado", "cancelado"],
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_status",
+          "type": "key",
+          "columns": ["owner_id", "status"],
+          "orders": ["ASC", "ASC"]
+        },
+        {
+          "key": "idx_owner_viagem_status",
+          "type": "key",
+          "columns": ["owner_id", "viagem_id", "status"],
+          "orders": ["ASC", "ASC", "ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "lancamento_raw",
+      "databaseId": "carga",
+      "name": "lancamento_raw",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "mensagem_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "transcricao",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "json_llm",
+          "type": "text",
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "format": "enum",
+          "elements": ["pendente", "confirmado", "cancelado"],
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "referencia_ids",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": true,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        },
+        {
+          "key": "idx_owner_mensagem",
+          "type": "key",
+          "columns": ["owner_id", "mensagem_id"],
+          "orders": ["ASC", "ASC"]
+        },
+        {
+          "key": "idx_owner_status",
+          "type": "key",
+          "columns": ["owner_id", "status"],
+          "orders": ["ASC", "ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "mensagem",
+      "databaseId": "carga",
+      "name": "mensagem",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "recebida_em",
+          "type": "datetime",
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "conversa",
+      "databaseId": "carga",
+      "name": "conversa",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "estado",
+          "type": "string",
+          "format": "enum",
+          "elements": ["ociosa", "aguardando_confirmacao"],
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "ultimo_lancamento_raw_id",
+          "type": "string",
+          "size": 64,
+          "required": false,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "atualizado_em",
+          "type": "datetime",
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "parametros",
+      "databaseId": "carga",
+      "name": "parametros",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "preco_venda_esperado_centavos",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "custo_rota_centavos",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "default": null
+        },
+        {
+          "key": "perda_min_bps",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "max": 10000,
+          "default": null
+        },
+        {
+          "key": "perda_max_bps",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "max": 10000,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        }
+      ]
+    },
+    {
+      "$id": "produto",
+      "databaseId": "carga",
+      "name": "produto",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": [],
+      "columns": [
+        {
+          "key": "owner_id",
+          "type": "string",
+          "size": 64,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "nome",
+          "type": "string",
+          "size": 128,
+          "required": true,
+          "array": false,
+          "default": null
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "size": 32,
+          "required": true,
+          "array": false,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "key": "idx_owner_id",
+          "type": "key",
+          "columns": ["owner_id"],
+          "orders": ["ASC"]
+        }
+      ]
+    }
+  ],
   "functions": [
     {
       "$id": "webhook",
