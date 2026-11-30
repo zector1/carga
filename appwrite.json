@@ -1,0 +1,48 @@
+{
+  "projectId": "YOUR_APPWRITE_PROJECT_ID",
+  "projectName": "Carga",
+  "functions": [
+    {
+      "$id": "webhook",
+      "name": "webhook",
+      "runtime": "python-3.12",
+      "execute": ["any"],
+      "events": [],
+      "schedule": "",
+      "timeout": 15,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "functions/webhook/entrypoint.py",
+      "commands": "pip install -r requirements.txt",
+      "path": "build/webhook"
+    },
+    {
+      "$id": "processar",
+      "name": "processar",
+      "runtime": "python-3.12",
+      "execute": [],
+      "events": [],
+      "schedule": "",
+      "timeout": 60,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "functions/processar/entrypoint.py",
+      "commands": "pip install -r requirements.txt",
+      "path": "build/processar"
+    },
+    {
+      "$id": "resumo_noturno",
+      "name": "resumo_noturno",
+      "runtime": "python-3.12",
+      "execute": [],
+      "events": [],
+      "schedule": "0 23 * * *",
+      "timeout": 60,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "functions/resumo_noturno/entrypoint.py",
+      "commands": "pip install -r requirements.txt",
+      "path": "build/resumo_noturno"
+    }
+  ]
+}
