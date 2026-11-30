@@ -1,0 +1,169 @@
+{
+  "descricao": "Vetores de teste determinísticos do Radar de Preço e Margem (todos os valores monetários em centavos int, taxas em bps int)",
+  "casos": [
+    {
+      "nome": "caso_referencia_arquitetura",
+      "entrada": {
+        "qtd": 3000,
+        "preco_compra_centavos": 215,
+        "preco_venda_centavos": 325,
+        "custo_rota_centavos": 138000,
+        "perda_bps": 400,
+        "perda_min_bps": null,
+        "perda_max_bps": null
+      },
+      "esperado": {
+        "investimento_centavos": 645000,
+        "capital_necessario_centavos": 783000,
+        "cenarios": {
+          "esperada": {
+            "perda_bps": 400,
+            "vendaveis": 2880,
+            "venda_estimada_centavos": 936000,
+            "lucro_liquido_centavos": 153000,
+            "preco_empate_centavos": 266
+          }
+        }
+      }
+    },
+    {
+      "nome": "caso_referencia_com_faixa_min_max",
+      "entrada": {
+        "qtd": 3000,
+        "preco_compra_centavos": 215,
+        "preco_venda_centavos": 325,
+        "custo_rota_centavos": 138000,
+        "perda_bps": 400,
+        "perda_min_bps": 200,
+        "perda_max_bps": 700
+      },
+      "esperado": {
+        "investimento_centavos": 645000,
+        "capital_necessario_centavos": 783000,
+        "cenarios": {
+          "min": {
+            "perda_bps": 200,
+            "vendaveis": 2940,
+            "venda_estimada_centavos": 955500,
+            "lucro_liquido_centavos": 172500,
+            "preco_empate_centavos": 273
+          },
+          "esperada": {
+            "perda_bps": 400,
+            "vendaveis": 2880,
+            "venda_estimada_centavos": 936000,
+            "lucro_liquido_centavos": 153000,
+            "preco_empate_centavos": 266
+          },
+          "max": {
+            "perda_bps": 700,
+            "vendaveis": 2790,
+            "venda_estimada_centavos": 906750,
+            "lucro_liquido_centavos": 123750,
+            "preco_empate_centavos": 256
+          }
+        }
+      }
+    },
+    {
+      "nome": "arredondamento_meio_para_cima_evita_banker",
+      "entrada": {
+        "qtd": 10,
+        "preco_compra_centavos": 200,
+        "preco_venda_centavos": 100,
+        "custo_rota_centavos": 75,
+        "perda_bps": 1500,
+        "perda_min_bps": null,
+        "perda_max_bps": null
+      },
+      "esperado": {
+        "investimento_centavos": 2000,
+        "capital_necessario_centavos": 2075,
+        "cenarios": {
+          "esperada": {
+            "perda_bps": 1500,
+            "vendaveis": 9,
+            "venda_estimada_centavos": 900,
+            "lucro_liquido_centavos": -1175,
+            "preco_empate_centavos": 83
+          }
+        }
+      }
+    },
+    {
+      "nome": "perda_zero",
+      "entrada": {
+        "qtd": 500,
+        "preco_compra_centavos": 300,
+        "preco_venda_centavos": 450,
+        "custo_rota_centavos": 25000,
+        "perda_bps": 0,
+        "perda_min_bps": null,
+        "perda_max_bps": null
+      },
+      "esperado": {
+        "investimento_centavos": 150000,
+        "capital_necessario_centavos": 175000,
+        "cenarios": {
+          "esperada": {
+            "perda_bps": 0,
+            "vendaveis": 500,
+            "venda_estimada_centavos": 225000,
+            "lucro_liquido_centavos": 50000,
+            "preco_empate_centavos": 400
+          }
+        }
+      }
+    },
+    {
+      "nome": "lucro_e_empate_negativos",
+      "entrada": {
+        "qtd": 100,
+        "preco_compra_centavos": 500,
+        "preco_venda_centavos": 100,
+        "custo_rota_centavos": 50000,
+        "perda_bps": 2000,
+        "perda_min_bps": null,
+        "perda_max_bps": null
+      },
+      "esperado": {
+        "investimento_centavos": 50000,
+        "capital_necessario_centavos": 100000,
+        "cenarios": {
+          "esperada": {
+            "perda_bps": 2000,
+            "vendaveis": 80,
+            "venda_estimada_centavos": 8000,
+            "lucro_liquido_centavos": -92000,
+            "preco_empate_centavos": -420
+          }
+        }
+      }
+    },
+    {
+      "nome": "empate_negativo_divisao_floor",
+      "entrada": {
+        "qtd": 10,
+        "preco_compra_centavos": 500,
+        "preco_venda_centavos": 100,
+        "custo_rota_centavos": 1018,
+        "perda_bps": 0,
+        "perda_min_bps": null,
+        "perda_max_bps": null
+      },
+      "esperado": {
+        "investimento_centavos": 5000,
+        "capital_necessario_centavos": 6018,
+        "cenarios": {
+          "esperada": {
+            "perda_bps": 0,
+            "vendaveis": 10,
+            "venda_estimada_centavos": 1000,
+            "lucro_liquido_centavos": -5018,
+            "preco_empate_centavos": -2
+          }
+        }
+      }
+    }
+  ]
+}

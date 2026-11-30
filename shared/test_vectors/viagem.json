@@ -1,0 +1,93 @@
+{
+  "descricao": "Vetores de teste determinísticos para resumo financeiro e estoque de viagem",
+  "casos": [
+    {
+      "nome": "viagem_referencia_ignora_pendentes_cancelados_e_outra_viagem",
+      "entrada": {
+        "viagem_id": "v1",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 3000, "preco_unit_centavos": 215, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 500, "preco_unit_centavos": 300, "status": "pendente"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 200, "preco_unit_centavos": 200, "status": "cancelado"},
+          {"owner_id": "o1", "viagem_id": "v2", "parceiro_id": "f1", "quantidade": 100, "preco_unit_centavos": 100, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 2880, "preco_unit_centavos": 325, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 100, "preco_unit_centavos": 400, "status": "pendente"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 50, "preco_unit_centavos": 300, "status": "cancelado"}
+        ],
+        "gastos": [
+          {"owner_id": "o1", "viagem_id": "v1", "categoria": "frete", "valor_centavos": 138000, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "categoria": "pedagio", "valor_centavos": 50000, "status": "pendente"},
+          {"owner_id": "o1", "viagem_id": "v1", "categoria": "alimentacao", "valor_centavos": 10000, "status": "cancelado"},
+          {"owner_id": "o1", "viagem_id": "v2", "categoria": "frete", "valor_centavos": 9000, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 120, "motivo": "avaria", "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 50, "motivo": "duvida", "status": "pendente"},
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 30, "motivo": "erro", "status": "cancelado"}
+        ]
+      },
+      "esperado": {
+        "total_compras_centavos": 645000,
+        "total_vendas_centavos": 936000,
+        "total_gastos_centavos": 138000,
+        "lucro_centavos": 153000,
+        "estoque": 0
+      }
+    },
+    {
+      "nome": "viagem_lucro_negativo_com_saldo_estoque",
+      "entrada": {
+        "viagem_id": "v1",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 100, "preco_unit_centavos": 500, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 40, "preco_unit_centavos": 600, "status": "confirmado"}
+        ],
+        "gastos": [
+          {"owner_id": "o1", "viagem_id": "v1", "categoria": "diesel", "valor_centavos": 15000, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 10, "motivo": "quebra", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "total_compras_centavos": 50000,
+        "total_vendas_centavos": 24000,
+        "total_gastos_centavos": 15000,
+        "lucro_centavos": -41000,
+        "estoque": 50
+      }
+    },
+    {
+      "nome": "consolidado_todas_viagens_viagem_id_nulo",
+      "entrada": {
+        "viagem_id": null,
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 100, "preco_unit_centavos": 200, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v2", "parceiro_id": "f1", "quantidade": 50, "preco_unit_centavos": 300, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 80, "preco_unit_centavos": 350, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v2", "parceiro_id": "c2", "quantidade": 20, "preco_unit_centavos": 400, "status": "confirmado"}
+        ],
+        "gastos": [
+          {"owner_id": "o1", "viagem_id": "v1", "categoria": "diesel", "valor_centavos": 3000, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v2", "categoria": "pedagio", "valor_centavos": 1000, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 5, "motivo": "quebra", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "total_compras_centavos": 35000,
+        "total_vendas_centavos": 36000,
+        "total_gastos_centavos": 4000,
+        "lucro_centavos": -3000,
+        "estoque": 45
+      }
+    }
+  ]
+}

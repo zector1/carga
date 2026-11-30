@@ -1,0 +1,113 @@
+{
+  "descricao": "Vetores de teste para normalização de nomes e matching aproximado de parceiros (rapidfuzz WRatio)",
+  "casos": [
+    {
+      "nome": "nome_com_acentos_e_pontuacao",
+      "entrada": {
+        "nome": "Maria D'Ávila!",
+        "tipo": null,
+        "limiar": 85,
+        "parceiros": [
+          {"id": "p1", "owner_id": "o1", "tipo": "cliente", "nome": "João Silva", "nome_normalizado": "joao silva", "apelidos": []},
+          {"id": "p5", "owner_id": "o1", "tipo": "cliente", "nome": "Maria D'Ávila", "nome_normalizado": "maria d avila", "apelidos": []}
+        ]
+      },
+      "esperado": {
+        "nome_normalizado": "maria d avila",
+        "parceiro_id": "p5",
+        "score": 100,
+        "ambiguo": false
+      }
+    },
+    {
+      "nome": "match_por_apelido",
+      "entrada": {
+        "nome": "Zé da Feira",
+        "tipo": null,
+        "limiar": 85,
+        "parceiros": [
+          {"id": "p1", "owner_id": "o1", "tipo": "cliente", "nome": "João Silva", "nome_normalizado": "joao silva", "apelidos": []},
+          {"id": "p3", "owner_id": "o1", "tipo": "cliente", "nome": "José Ferreira", "nome_normalizado": "jose ferreira", "apelidos": ["Zé da Feira", "Zezão"]}
+        ]
+      },
+      "esperado": {
+        "nome_normalizado": "ze da feira",
+        "parceiro_id": "p3",
+        "score": 100,
+        "ambiguo": false
+      }
+    },
+    {
+      "nome": "match_com_erro_digitacao",
+      "entrada": {
+        "nome": "Joao Slva",
+        "tipo": null,
+        "limiar": 85,
+        "parceiros": [
+          {"id": "p1", "owner_id": "o1", "tipo": "cliente", "nome": "João Silva", "nome_normalizado": "joao silva", "apelidos": []},
+          {"id": "p3", "owner_id": "o1", "tipo": "cliente", "nome": "José Ferreira", "nome_normalizado": "jose ferreira", "apelidos": ["Zé da Feira"]}
+        ]
+      },
+      "esperado": {
+        "nome_normalizado": "joao slva",
+        "parceiro_id": "p1",
+        "score": 95,
+        "ambiguo": false
+      }
+    },
+    {
+      "nome": "match_ambiguo_dois_candidatos_proximos",
+      "entrada": {
+        "nome": "João",
+        "tipo": null,
+        "limiar": 85,
+        "parceiros": [
+          {"id": "p1", "owner_id": "o1", "tipo": "cliente", "nome": "João Silva", "nome_normalizado": "joao silva", "apelidos": []},
+          {"id": "p2", "owner_id": "o1", "tipo": "cliente", "nome": "João Santos", "nome_normalizado": "joao santos", "apelidos": []}
+        ]
+      },
+      "esperado": {
+        "nome_normalizado": "joao",
+        "parceiro_id": null,
+        "score": 90,
+        "ambiguo": true
+      }
+    },
+    {
+      "nome": "sem_match_abaixo_do_limiar",
+      "entrada": {
+        "nome": "Supermercado Atlântico",
+        "tipo": null,
+        "limiar": 85,
+        "parceiros": [
+          {"id": "p1", "owner_id": "o1", "tipo": "cliente", "nome": "João Silva", "nome_normalizado": "joao silva", "apelidos": []},
+          {"id": "p3", "owner_id": "o1", "tipo": "cliente", "nome": "José Ferreira", "nome_normalizado": "jose ferreira", "apelidos": ["Zé da Feira"]}
+        ]
+      },
+      "esperado": {
+        "nome_normalizado": "supermercado atlantico",
+        "parceiro_id": null,
+        "score": 47,
+        "ambiguo": false
+      }
+    },
+    {
+      "nome": "filtro_por_tipo_desambigua",
+      "entrada": {
+        "nome": "João",
+        "tipo": "fornecedor",
+        "limiar": 85,
+        "parceiros": [
+          {"id": "p1", "owner_id": "o1", "tipo": "cliente", "nome": "João Silva", "nome_normalizado": "joao silva", "apelidos": []},
+          {"id": "p4", "owner_id": "o1", "tipo": "fornecedor", "nome": "João Pereira", "nome_normalizado": "joao pereira", "apelidos": []}
+        ]
+      },
+      "esperado": {
+        "nome_normalizado": "joao",
+        "parceiro_id": "p4",
+        "score": 90,
+        "ambiguo": false
+      }
+    }
+  ]
+}
