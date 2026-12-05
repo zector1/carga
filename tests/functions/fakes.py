@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,6 +47,12 @@ class InMemoryRepo:
     def __init__(self) -> None:
         self.tables: dict[str, dict[str, dict[str, Any]]] = {}
         self.executions: list[dict[str, Any]] = []
+        self.locked_owners: list[str] = []
+
+    @contextmanager
+    def owner_lock(self, owner_id: str) -> Iterator[None]:
+        self.locked_owners.append(owner_id)
+        yield
 
     def _tbl(self, name: str) -> dict[str, dict[str, Any]]:
         return self.tables.setdefault(name, {})
@@ -131,10 +139,28 @@ class InMemoryRepo:
         ]
 
     def get_viagem_aberta(self, owner_id: str) -> dict[str, Any] | None:
-        for r in self._tbl("viagem").values():
+        for r in reversed(list(self._tbl("viagem").values())):
             if r.get("owner_id") == owner_id and r.get("status") == "aberta":
                 return dict(r)
         return None
+
+    def get_ultima_viagem_encerrada(self, owner_id: str) -> dict[str, Any] | None:
+        encerradas = [
+            (idx, r)
+            for idx, r in enumerate(self._tbl("viagem").values())
+            if r.get("owner_id") == owner_id and r.get("status") == "encerrada"
+        ]
+        if not encerradas:
+            return None
+        _, latest = max(
+            encerradas,
+            key=lambda item: (
+                str(item[1].get("$updatedAt") or ""),
+                str(item[1].get("$createdAt") or ""),
+                item[0],
+            ),
+        )
+        return dict(latest)
 
     def list_viagens_abertas(self) -> list[dict[str, Any]]:
         return [
@@ -150,6 +176,7 @@ class InMemoryRepo:
         viagem_id: str | None = None,
         status: str | None = None,
         created_after: str | None = None,
+        limit: int | None = None,
     ) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for r in self._tbl(table).values():
@@ -162,6 +189,8 @@ class InMemoryRepo:
             if created_after is not None and str(r.get("$createdAt", "")) < created_after:
                 continue
             out.append(dict(r))
+        if limit is not None:
+            return out[:limit]
         return out
 
 

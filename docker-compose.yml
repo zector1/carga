@@ -1,0 +1,118 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: carga_evolution_postgres
+    restart: unless-stopped
+    env_file:
+      - ./infra/evolution/.env
+    ports:
+      - "127.0.0.1:5432:5432"
+    command: ["postgres", "-c", "max_connections=200"]
+    volumes:
+      - evolution_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - evolution_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: carga_evolution_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - evolution_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - evolution_net
+
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.8
+    container_name: carga_evolution_api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - ./infra/evolution/.env
+    volumes:
+      - evolution_instances:/evolution/instances
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - evolution_net
+
+  carga-api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: carga_api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - ./api/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      evolution-api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - evolution_net
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    container_name: carga_evolution_cloudflared
+    restart: unless-stopped
+    profiles:
+      - tunnel
+    env_file:
+      - ./infra/evolution/.env
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${TUNNEL_TOKEN}"]
+    depends_on:
+      evolution-api:
+        condition: service_healthy
+    networks:
+      - evolution_net
+
+volumes:
+  evolution_instances:
+    name: carga_evolution_instances
+  evolution_postgres_data:
+    name: carga_evolution_postgres_data
+  evolution_redis_data:
+    name: carga_evolution_redis_data
+
+networks:
+  evolution_net:
+    name: carga_evolution_net
+    driver: bridge

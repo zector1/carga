@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import base64
 import json
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -15,6 +18,9 @@ from appwrite.exception import AppwriteException
 from functions.common.appwrite_repo import AppwriteRepo
 from functions.common.evolution_client import EvolutionClient, EvolutionError
 from functions.common.gemini_extractor import (
+    TIPOS_COMANDO,
+    TIPOS_EXTRATO,
+    TIPOS_LANCAMENTO,
     ExtractionValidationError,
     GeminiExtractor,
     validar_json_extracao,
@@ -137,11 +143,79 @@ def test_evolution_client_erro_http() -> None:
         {"tipo": "venda", "itens": [{"quantidade": True, "preco_unit_centavos": 325}]},
         {"tipo": "gasto", "categoria": "diesel", "valor_centavos": 150.0},
         {"tipo": "compra", "itens": [{"quantidade": 0, "preco_unit_centavos": 200}]},
+        {"tipo": "consulta", "valor_centavos": 10.5},
+        {"tipo": "abrir_viagem", "valor_pago_centavos": True},
+        {"tipo": "abrir_viagem", "itens": [{"quantidade": 1.5}]},
+        {"tipo": "abrir_viagem", "origem": 123},
+        {"tipo": "compra", "itens": [{"quantidade": 10, "preco_unit_centavos": 200}], "unidade": True},
     ],
 )
 def test_validar_json_extracao_rejeita_float_e_tipos_invalidos(payload_invalido: dict) -> None:
     with pytest.raises(ExtractionValidationError):
         validar_json_extracao(json.dumps(payload_invalido))
+
+
+def test_validar_json_extracao_comandos_e_unidade() -> None:
+    assert TIPOS_EXTRATO == TIPOS_LANCAMENTO | TIPOS_COMANDO
+
+    abrir = validar_json_extracao(
+        json.dumps({"tipo": "abrir_viagem", "origem": "Petrolina", "unidade": "cx"})
+    )
+    assert abrir.tipo == "abrir_viagem"
+    assert abrir.origem == "Petrolina"
+    assert abrir.unidade == "cx"
+    assert abrir.itens == ()
+
+    for tipo_cmd in (
+        "encerrar_viagem",
+        "reabrir_viagem",
+        "confirmar",
+        "cancelar",
+        "consulta",
+        "ajuda",
+        "desconhecido",
+    ):
+        res = validar_json_extracao({"tipo": tipo_cmd, "transcricao": "fala"})
+        assert res.tipo == tipo_cmd
+        assert res.itens == ()
+        assert res.transcricao == "fala"
+
+    compra_un = validar_json_extracao(
+        {
+            "tipo": "compra",
+            "itens": [{"produto": "manga", "quantidade": 500, "preco_unit_centavos": 215}],
+            "unidade": "cx",
+        }
+    )
+    assert compra_un.unidade == "cx"
+    assert compra_un.itens[0].quantidade == 500
+
+
+def test_gemini_extractor_comandos_mock() -> None:
+    fake_client = MagicMock()
+    fake_client.models.generate_content.side_effect = [
+        SimpleNamespace(
+            text=json.dumps({"tipo": "abrir_viagem", "origem": "Petrolina", "unidade": "cx"})
+        ),
+        SimpleNamespace(
+            text=json.dumps({"tipo": "confirmar", "transcricao": "pode lançar"})
+        ),
+        SimpleNamespace(text=json.dumps({"tipo": "desconhecido"})),
+    ]
+
+    extractor = GeminiExtractor(client=fake_client, model="gemini-2.5-flash")
+
+    r1 = extractor.extract_from_text("comecei viagem pra Petrolina de caixa")
+    assert r1.tipo == "abrir_viagem"
+    assert r1.origem == "Petrolina"
+    assert r1.unidade == "cx"
+
+    r2 = extractor.extract_from_audio(b"ogg-sim", "audio/ogg")
+    assert r2.tipo == "confirmar"
+    assert r2.transcricao == "pode lançar"
+
+    r3 = extractor.extract_from_text("valeu obrigado")
+    assert r3.tipo == "desconhecido"
 
 
 def test_gemini_extractor_texto_e_audio_mock() -> None:
@@ -165,3 +239,56 @@ def test_gemini_extractor_texto_e_audio_mock() -> None:
     res_audio = extractor.extract_from_audio(b"ogg-bytes", "audio/ogg")
     assert res_audio.tipo == "compra"
     assert fake_client.models.generate_content.call_count == 2
+
+
+def _run_with_blocked_imports(blocked_prefixes: tuple[str, ...], statement: str) -> None:
+    """Executa um import isolado em subprocesso bloqueando módulos via sys.meta_path."""
+    repo_root = Path(__file__).resolve().parents[2]
+    script = (
+        "import sys\n"
+        f"BLOCKED = {blocked_prefixes!r}\n"
+        "class _Blocker:\n"
+        "    def find_spec(self, fullname, path=None, target=None):\n"
+        "        if any(fullname == b or fullname.startswith(b + '.') for b in BLOCKED):\n"
+        "            raise ModuleNotFoundError(f'Bloqueado no teste: {fullname}')\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, _Blocker())\n"
+        f"{statement}\n"
+    )
+    subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(repo_root),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_functions_common_lazy_imports_nao_carregam_deps_pesadas() -> None:
+    # Nota: appwrite>=28.0.0 depende transitivamente de pydantic (appwrite.models.base_model),
+    # portanto bloqueamos httpx/google e os módulos internos pesados (evolution_client/gemini_extractor).
+    _run_with_blocked_imports(
+        ("httpx", "google", "functions.common.evolution_client", "functions.common.gemini_extractor"),
+        "import functions.webhook.entrypoint as ep; assert callable(ep.main)",
+    )
+    _run_with_blocked_imports(
+        ("google", "functions.common.gemini_extractor"),
+        "import functions.resumo_noturno.entrypoint as ep; assert callable(ep.main)",
+    )
+
+    from functions.common import (
+        AppwriteRepo as LazyAppwriteRepo,
+        EvolutionClient as LazyEvolutionClient,
+        GeminiExtractor as LazyGeminiExtractor,
+        build_appwrite_id as lazy_build_appwrite_id,
+        formatar_centavos_brl as lazy_formatar_centavos_brl,
+    )
+
+    assert LazyAppwriteRepo is AppwriteRepo
+    assert LazyEvolutionClient is EvolutionClient
+    assert LazyGeminiExtractor is GeminiExtractor
+    assert lazy_build_appwrite_id is build_appwrite_id
+    assert lazy_formatar_centavos_brl is formatar_centavos_brl
+
+    with pytest.raises(AttributeError):
+        getattr(__import__("functions.common", fromlist=["__name__"]), "SimboloInexistente")

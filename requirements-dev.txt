@@ -1,2 +1,3 @@
+-r api/requirements.txt
+appwrite>=28.0.0
 pytest>=8
-rapidfuzz>=3
