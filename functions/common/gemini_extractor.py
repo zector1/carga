@@ -11,15 +11,38 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-TIPOS_EXTRATO = frozenset({"compra", "venda", "gasto", "perda", "pagamento"})
+TIPOS_LANCAMENTO = frozenset({"compra", "venda", "gasto", "perda", "pagamento"})
+TIPOS_COMANDO = frozenset(
+    {
+        "abrir_viagem",
+        "encerrar_viagem",
+        "reabrir_viagem",
+        "confirmar",
+        "cancelar",
+        "consulta",
+        "ajuda",
+        "desconhecido",
+    }
+)
+TIPOS_EXTRATO = TIPOS_LANCAMENTO | TIPOS_COMANDO
 
 _SYSTEM_INSTRUCTION = (
-    "Você é um extrator estruturado de lançamentos para um sistema de carga agrícola. "
+    "Você é um extrator estruturado de lançamentos e comandos para um sistema de carga agrícola. "
     "Extraia apenas os fatos da mensagem em português do Brasil para JSON. "
     "Todos os valores monetários devem ser convertidos para CENTAVOS inteiros (ex.: R$ 2,15 -> 215). "
     "Todas as quantidades devem ser números inteiros. "
     "Nunca faça totais nem cálculos financeiros; apenas extraia quantidade, preço unitário em centavos, "
-    "valor em centavos, parceiro_nome, categoria e motivo."
+    "valor em centavos, parceiro_nome, categoria, motivo, origem e unidade (ex.: cx, kg, sc). "
+    "Mensagens que NÃO são lançamentos financeiros (compra, venda, gasto, perda, pagamento) devem ser "
+    "classificadas corretamente como um dos comandos abaixo — NUNCA invente compra, venda ou gasto: "
+    "- 'abrir_viagem': iniciar/começar nova viagem (preencha 'origem' se citada, ex.: 'comecei viagem pra Petrolina' -> origem='Petrolina'); "
+    "- 'encerrar_viagem': fechar/finalizar/encerrar a viagem atual (ex.: 'fechei a viagem', 'encerrar viagem'); "
+    "- 'reabrir_viagem': reabrir viagem encerrada (ex.: 'reabrir a última viagem'); "
+    "- 'confirmar': confirmação curta (ex.: áudio dizendo 'sim', 'beleza', 'pode lançar', 'isso mesmo'); "
+    "- 'cancelar': desfazer/cancelar/apagar lançamento (ex.: 'desfaz', 'cancela', 'apaga o último'); "
+    "- 'consulta': pergunta sobre resumo, saldo, fiado, lucro ou estoque (ex.: 'quanto deu a viagem?', 'como tá o estoque?'); "
+    "- 'ajuda': saudação ou pedido de ajuda/menu (ex.: 'oi', 'como funciona?', 'menu'); "
+    "- 'desconhecido': qualquer outra fala casual, agradecimento ou ruído fora do escopo."
 )
 
 
@@ -43,7 +66,21 @@ class ItemExtraidoSchema(BaseModel):
 class ExtracaoSchema(BaseModel):
     """Schema Pydantic principal passado ao ``response_schema`` do Gemini."""
 
-    tipo: Literal["compra", "venda", "gasto", "perda", "pagamento"]
+    tipo: Literal[
+        "compra",
+        "venda",
+        "gasto",
+        "perda",
+        "pagamento",
+        "abrir_viagem",
+        "encerrar_viagem",
+        "reabrir_viagem",
+        "confirmar",
+        "cancelar",
+        "consulta",
+        "ajuda",
+        "desconhecido",
+    ]
     itens: list[ItemExtraidoSchema] = Field(default_factory=list)
     parceiro_nome: str | None = Field(default=None)
     categoria: str | None = Field(default=None)
@@ -52,6 +89,14 @@ class ExtracaoSchema(BaseModel):
     valor_pago_centavos: int | None = Field(default=None)
     vencimento: str | None = Field(default=None)
     transcricao: str | None = Field(default=None)
+    origem: str | None = Field(
+        default=None,
+        description="Origem ou destino da viagem para abrir_viagem (ex.: Petrolina, CEASA).",
+    )
+    unidade: str | None = Field(
+        default=None,
+        description="Unidade de medida mencionada (ex.: cx, kg, sc).",
+    )
 
 
 @dataclass(frozen=True)
@@ -78,6 +123,8 @@ class ExtracaoResultado:
     vencimento: str | None = None
     transcricao: str | None = None
     raw_json: dict[str, Any] | None = None
+    origem: str | None = None
+    unidade: str | None = None
 
 
 def _require_optional_int(
@@ -166,32 +213,35 @@ def validar_json_extracao(raw: str | dict[str, Any]) -> ExtracaoResultado:
         payload.get("valor_pago_centavos"), "valor_pago_centavos", allow_zero=True
     )
 
-    if tipo in {"compra", "venda"}:
-        if not itens_validados:
-            raise ExtractionValidationError(f"'{tipo}' exige ao menos um item")
-        for idx, item in enumerate(itens_validados):
-            if item.quantidade is None or item.preco_unit_centavos is None:
-                raise ExtractionValidationError(
-                    f"'{tipo}' exige quantidade e preco_unit_centavos inteiros no item {idx}"
-                )
+    if tipo in TIPOS_LANCAMENTO:
+        if tipo in {"compra", "venda"}:
+            if not itens_validados:
+                raise ExtractionValidationError(f"'{tipo}' exige ao menos um item")
+            for idx, item in enumerate(itens_validados):
+                if item.quantidade is None or item.preco_unit_centavos is None:
+                    raise ExtractionValidationError(
+                        f"'{tipo}' exige quantidade e preco_unit_centavos inteiros no item {idx}"
+                    )
 
-    elif tipo == "perda":
-        if not itens_validados or any(item.quantidade is None for item in itens_validados):
-            raise ExtractionValidationError("'perda' exige quantidade inteira > 0")
+        elif tipo == "perda":
+            if not itens_validados or any(item.quantidade is None for item in itens_validados):
+                raise ExtractionValidationError("'perda' exige quantidade inteira > 0")
 
-    elif tipo in {"gasto", "pagamento"}:
-        has_top_valor = valor_centavos is not None
-        has_item_valor = bool(itens_validados) and all(
-            item.valor_centavos is not None for item in itens_validados
-        )
-        if not has_top_valor and not has_item_valor:
-            raise ExtractionValidationError(f"'{tipo}' exige valor_centavos inteiro")
+        elif tipo in {"gasto", "pagamento"}:
+            has_top_valor = valor_centavos is not None
+            has_item_valor = bool(itens_validados) and all(
+                item.valor_centavos is not None for item in itens_validados
+            )
+            if not has_top_valor and not has_item_valor:
+                raise ExtractionValidationError(f"'{tipo}' exige valor_centavos inteiro")
 
     parceiro_nome = payload.get("parceiro_nome")
     categoria = payload.get("categoria")
     motivo = payload.get("motivo")
     vencimento = payload.get("vencimento")
     transcricao = payload.get("transcricao")
+    origem = payload.get("origem")
+    unidade = payload.get("unidade")
 
     for nome_campo, valor_campo in (
         ("parceiro_nome", parceiro_nome),
@@ -199,6 +249,8 @@ def validar_json_extracao(raw: str | dict[str, Any]) -> ExtracaoResultado:
         ("motivo", motivo),
         ("vencimento", vencimento),
         ("transcricao", transcricao),
+        ("origem", origem),
+        ("unidade", unidade),
     ):
         if valor_campo is not None and not isinstance(valor_campo, str):
             raise ExtractionValidationError(f"Campo '{nome_campo}' deve ser str")
@@ -214,6 +266,8 @@ def validar_json_extracao(raw: str | dict[str, Any]) -> ExtracaoResultado:
         vencimento=vencimento,
         transcricao=transcricao,
         raw_json=payload,
+        origem=origem,
+        unidade=unidade,
     )
 
 
