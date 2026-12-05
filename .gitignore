@@ -8,3 +8,14 @@ __pycache__/
 build/
 infra/evolution/data/
 .dart_tool/
+
+# Flutter app (preserve app/pubspec.lock)
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/linux/flutter/ephemeral/
+app/android/.gradle/
+app/android/local.properties
+app/.metadata

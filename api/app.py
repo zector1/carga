@@ -5,7 +5,6 @@ from __future__ import annotations
 import inspect
 import logging
 import os
-import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
@@ -15,8 +14,11 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import BackgroundTasks, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from api.routes_app import ApiError, get_owner_lock
+from api.routes_app import router as app_router
 from functions.common.evolution_client import EvolutionClient
 from functions.common.gemini_extractor import GeminiExtractor
 from functions.processar.processor import processar_mensagem
@@ -24,19 +26,7 @@ from functions.resumo_noturno.summary import gerar_e_enviar_resumos
 from functions.webhook.handler import _extrair_token, _tokens_match, processar_webhook
 
 logger = logging.getLogger(__name__)
-
-_OWNER_LOCKS_GUARD = threading.Lock()
-_OWNER_LOCKS: dict[str, threading.Lock] = {}
-
-
-def _get_owner_lock(owner_id: str) -> threading.Lock:
-    """Obtém (ou cria) o lock em memória associado a um ``owner_id``."""
-    with _OWNER_LOCKS_GUARD:
-        lock = _OWNER_LOCKS.get(owner_id)
-        if lock is None:
-            lock = threading.Lock()
-            _OWNER_LOCKS[owner_id] = lock
-        return lock
+_get_owner_lock = get_owner_lock
 
 
 def _parse_bool_env(raw: str | None, default: bool = True) -> bool:
@@ -51,6 +41,8 @@ class Settings:
 
     database_url: str = ""
     webhook_token: str = ""
+    app_api_token: str = ""
+    cors_origins: str = ""
     allowed_numbers: str = ""
     evolution_api_url: str = ""
     evolution_api_key: str = ""
@@ -65,6 +57,8 @@ class Settings:
         return cls(
             database_url=os.environ.get("DATABASE_URL", ""),
             webhook_token=os.environ.get("WEBHOOK_TOKEN", ""),
+            app_api_token=os.environ.get("APP_API_TOKEN", ""),
+            cors_origins=os.environ.get("CORS_ORIGINS", ""),
             allowed_numbers=os.environ.get("ALLOWED_NUMBERS", ""),
             evolution_api_url=os.environ.get("EVOLUTION_API_URL", ""),
             evolution_api_key=os.environ.get("EVOLUTION_API_KEY", ""),
@@ -227,6 +221,35 @@ def create_app(
         }
 
     app = FastAPI(**fastapi_kwargs)
+
+    cfg_cors = settings or Settings.from_env()
+    allow_origins = [
+        origin.strip()
+        for origin in (cfg_cors.cors_origins or "").split(",")
+        if origin.strip()
+    ]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allow_origins,
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+        allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Api-Token",
+            "X-Owner-Id",
+            "X-Webhook-Token",
+        ],
+    )
+
+    @app.exception_handler(ApiError)
+    async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
+        return JSONResponse(
+            content={"ok": False, "error": exc.error},
+            status_code=exc.status_code,
+        )
+
+    app.include_router(app_router)
 
     @app.get("/health")
     def health(request: Request) -> JSONResponse:

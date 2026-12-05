@@ -169,6 +169,48 @@ class InMemoryRepo:
             if r.get("status") == "aberta"
         ]
 
+    def list_viagens(self, owner_id: str) -> list[dict[str, Any]]:
+        viagens = [
+            dict(r)
+            for r in self._tbl("viagem").values()
+            if r.get("owner_id") == owner_id
+        ]
+        viagens.sort(
+            key=lambda r: (str(r.get("data", "")), str(r.get("$createdAt", ""))),
+            reverse=True,
+        )
+        return viagens
+
+    def get_parametros(self, owner_id: str) -> dict[str, Any] | None:
+        doc_id = build_appwrite_id(f"parametros_{owner_id}")
+        found = self.get_record("parametros", doc_id)
+        if found is not None:
+            return found
+        for r in self._tbl("parametros").values():
+            if r.get("owner_id") == owner_id:
+                return dict(r)
+        return None
+
+    def upsert_parametros(
+        self,
+        owner_id: str,
+        preco_venda_esperado_centavos: int,
+        custo_rota_centavos: int,
+        perda_min_bps: int,
+        perda_max_bps: int,
+    ) -> dict[str, Any]:
+        doc_id = build_appwrite_id(f"parametros_{owner_id}")
+        payload = {
+            "owner_id": owner_id,
+            "preco_venda_esperado_centavos": preco_venda_esperado_centavos,
+            "custo_rota_centavos": custo_rota_centavos,
+            "perda_min_bps": perda_min_bps,
+            "perda_max_bps": perda_max_bps,
+        }
+        if doc_id in self._tbl("parametros"):
+            return self.update_record("parametros", doc_id, payload)
+        return self.create_record("parametros", doc_id, payload)
+
     def list_lancamentos(
         self,
         table: str,

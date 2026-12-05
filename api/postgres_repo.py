@@ -475,6 +475,87 @@ class PostgresRepo:
                 rows = cur.fetchall()
         return [_normalize_row(r) for r in rows]
 
+    def list_viagens(self, owner_id: str) -> list[dict[str, Any]]:
+        """Lista todas as viagens do owner ordenadas por data e criação descendentes."""
+        query = sql.SQL(
+            "SELECT * FROM {tbl} WHERE {c_owner} = %s "
+            "ORDER BY {c_data} DESC, {c_created} DESC"
+        ).format(
+            tbl=sql.Identifier("viagem"),
+            c_owner=sql.Identifier("owner_id"),
+            c_data=sql.Identifier("data"),
+            c_created=sql.Identifier("created_at"),
+        )
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, (owner_id,))
+                rows = cur.fetchall()
+        return [_normalize_row(r) for r in rows]
+
+    def get_parametros(self, owner_id: str) -> dict[str, Any] | None:
+        """Retorna os parâmetros do Radar do owner por ID determinístico ou fallback por ``owner_id``."""
+        doc_id = build_appwrite_id(f"parametros_{owner_id}")
+        found = self.get_record("parametros", doc_id)
+        if found is not None:
+            return found
+
+        query = sql.SQL("SELECT * FROM {tbl} WHERE {c_owner} = %s LIMIT 1").format(
+            tbl=sql.Identifier("parametros"),
+            c_owner=sql.Identifier("owner_id"),
+        )
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, (owner_id,))
+                row = cur.fetchone()
+        return _normalize_row(row) if row is not None else None
+
+    def upsert_parametros(
+        self,
+        owner_id: str,
+        preco_venda_esperado_centavos: int,
+        custo_rota_centavos: int,
+        perda_min_bps: int,
+        perda_max_bps: int,
+    ) -> dict[str, Any]:
+        """Cria ou atualiza os parâmetros do Radar de Preço e Margem de forma atômica."""
+        doc_id = build_appwrite_id(f"parametros_{owner_id}")
+        query = sql.SQL(
+            "INSERT INTO {tbl} ({c_id}, {c_owner}, {c_preco}, {c_custo}, {c_pmin}, {c_pmax}) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT ({c_id}) DO UPDATE SET "
+            "{c_owner} = EXCLUDED.{c_owner}, "
+            "{c_preco} = EXCLUDED.{c_preco}, "
+            "{c_custo} = EXCLUDED.{c_custo}, "
+            "{c_pmin} = EXCLUDED.{c_pmin}, "
+            "{c_pmax} = EXCLUDED.{c_pmax}, "
+            "{c_updated} = NOW() "
+            "RETURNING *"
+        ).format(
+            tbl=sql.Identifier("parametros"),
+            c_id=sql.Identifier("id"),
+            c_owner=sql.Identifier("owner_id"),
+            c_preco=sql.Identifier("preco_venda_esperado_centavos"),
+            c_custo=sql.Identifier("custo_rota_centavos"),
+            c_pmin=sql.Identifier("perda_min_bps"),
+            c_pmax=sql.Identifier("perda_max_bps"),
+            c_updated=sql.Identifier("updated_at"),
+        )
+        params = (
+            doc_id,
+            owner_id,
+            preco_venda_esperado_centavos,
+            custo_rota_centavos,
+            perda_min_bps,
+            perda_max_bps,
+        )
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                row = cur.fetchone()
+        if row is None:
+            raise RuntimeError(f"Upsert em parametros falhou para {owner_id}")
+        return _normalize_row(row)
+
     def list_lancamentos(
         self,
         table: str,
