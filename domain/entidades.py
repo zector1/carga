@@ -21,6 +21,12 @@ ORIGEM_MANUAL = "manual"
 ORIGEM_PIX = "pix"
 ORIGENS_PAGAMENTO = frozenset({ORIGEM_MANUAL, ORIGEM_PIX})
 
+ORIGEM_LANCAMENTO_NORMAL = "normal"
+ORIGEM_LANCAMENTO_TRANSFERENCIA = "transferencia"
+ORIGENS_LANCAMENTO = frozenset(
+    {ORIGEM_LANCAMENTO_NORMAL, ORIGEM_LANCAMENTO_TRANSFERENCIA}
+)
+
 
 def _validar_int_estrito(valor: object, nome: str) -> int:
     if type(valor) is not int:
@@ -57,6 +63,8 @@ class Viagem:
     origem: str
     status: str = VIAGEM_ABERTA
     id: str | None = None
+    produto: str | None = None
+    unidade: str | None = None
 
     def __post_init__(self) -> None:
         _validar_opcao(self.status, STATUS_VIAGEM, "status")
@@ -95,11 +103,13 @@ class Compra:
     preco_unit_centavos: int
     status: str = PENDENTE
     id: str | None = None
+    origem: str = ORIGEM_LANCAMENTO_NORMAL
 
     def __post_init__(self) -> None:
         _validar_nao_negativo(self.quantidade, "quantidade")
         _validar_int_estrito(self.preco_unit_centavos, "preco_unit_centavos")
         _validar_opcao(self.status, STATUS_LANCAMENTO, "status")
+        _validar_opcao(self.origem, ORIGENS_LANCAMENTO, "origem")
 
 
 @dataclass(frozen=True)
@@ -150,10 +160,13 @@ class Pagamento:
     data: str
     origem: str = ORIGEM_MANUAL
     id: str | None = None
+    parceiro_id: str | None = None
+    status: str = PENDENTE
 
     def __post_init__(self) -> None:
         _validar_int_estrito(self.valor_centavos, "valor_centavos")
         _validar_opcao(self.origem, ORIGENS_PAGAMENTO, "origem")
+        _validar_opcao(self.status, STATUS_LANCAMENTO, "status")
 
 
 @dataclass(frozen=True)
@@ -166,10 +179,14 @@ class Perda:
     motivo: str = ""
     status: str = PENDENTE
     id: str | None = None
+    origem: str = ORIGEM_LANCAMENTO_NORMAL
+    valor_centavos: int = 0
 
     def __post_init__(self) -> None:
         _validar_nao_negativo(self.quantidade, "quantidade")
         _validar_opcao(self.status, STATUS_LANCAMENTO, "status")
+        _validar_opcao(self.origem, ORIGENS_LANCAMENTO, "origem")
+        _validar_nao_negativo(self.valor_centavos, "valor_centavos")
 
 
 @dataclass(frozen=True)

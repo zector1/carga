@@ -1,0 +1,176 @@
+{
+  "descricao": "Vetores de teste determinísticos para transferência de sobra entre viagens",
+  "casos": [
+    {
+      "nome": "sobra_normal_mesmo_produto",
+      "entrada": {
+        "viagem_id": "v1",
+        "produto_origem": "Abacaxi Pérola",
+        "produto_destino": "abacaxi perola",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 1000, "preco_unit_centavos": 200, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 700, "preco_unit_centavos": 325, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 50, "motivo": "avaria", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "qtd_sobra": 250,
+        "custo_medio_unit_centavos": 200,
+        "custo_sobra_centavos": 50000,
+        "produtos_compativeis": true
+      }
+    },
+    {
+      "nome": "arredondamento_half_up_custo_medio_empate_exato",
+      "entrada": {
+        "viagem_id": "v1",
+        "produto_origem": "Manga",
+        "produto_destino": null,
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 1000, "preco_unit_centavos": 200, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f2", "quantidade": 1000, "preco_unit_centavos": 215, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 1600, "preco_unit_centavos": 330, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 100, "motivo": "quebra", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "qtd_sobra": 300,
+        "custo_medio_unit_centavos": 208,
+        "custo_sobra_centavos": 62400,
+        "produtos_compativeis": true
+      }
+    },
+    {
+      "nome": "multiplas_compras_custo_medio_ponderado",
+      "entrada": {
+        "viagem_id": "v1",
+        "produto_origem": "Tomate",
+        "produto_destino": "Tomate",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 1000, "preco_unit_centavos": 200, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f2", "quantidade": 500, "preco_unit_centavos": 215, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 1200, "preco_unit_centavos": 310, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 50, "motivo": "avaria", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "qtd_sobra": 250,
+        "custo_medio_unit_centavos": 205,
+        "custo_sobra_centavos": 51250,
+        "produtos_compativeis": true
+      }
+    },
+    {
+      "nome": "sobra_zero_estoque_zerado",
+      "entrada": {
+        "viagem_id": "v1",
+        "produto_origem": "Laranja",
+        "produto_destino": "Laranja",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 500, "preco_unit_centavos": 300, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 480, "preco_unit_centavos": 400, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 20, "motivo": "descarte", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "qtd_sobra": 0,
+        "custo_medio_unit_centavos": 300,
+        "custo_sobra_centavos": 0,
+        "produtos_compativeis": true
+      }
+    },
+    {
+      "nome": "produto_diferente_incompativel",
+      "entrada": {
+        "viagem_id": "v1",
+        "produto_origem": "Abacaxi",
+        "produto_destino": "Melancia",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 800, "preco_unit_centavos": 250, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 550, "preco_unit_centavos": 380, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 50, "motivo": "avaria", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "qtd_sobra": 200,
+        "custo_medio_unit_centavos": 250,
+        "custo_sobra_centavos": 50000,
+        "produtos_compativeis": false
+      }
+    },
+    {
+      "nome": "ignora_pendentes_cancelados_e_filtra_viagem_id",
+      "entrada": {
+        "viagem_id": "v1",
+        "produto_origem": "Laranja Pera",
+        "produto_destino": "Laranja Pêra",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 600, "preco_unit_centavos": 200, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f2", "quantidade": 300, "preco_unit_centavos": 215, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 500, "preco_unit_centavos": 500, "status": "pendente"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 400, "preco_unit_centavos": 100, "status": "cancelado"},
+          {"owner_id": "o1", "viagem_id": "v2", "parceiro_id": "f1", "quantidade": 1000, "preco_unit_centavos": 999, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 500, "preco_unit_centavos": 300, "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 200, "preco_unit_centavos": 300, "status": "pendente"},
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 100, "preco_unit_centavos": 300, "status": "cancelado"},
+          {"owner_id": "o1", "viagem_id": "v2", "parceiro_id": "c2", "quantidade": 50, "preco_unit_centavos": 300, "status": "confirmado"}
+        ],
+        "perdas": [
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 40, "motivo": "quebra", "status": "confirmado"},
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 100, "motivo": "duvida", "status": "pendente"},
+          {"owner_id": "o1", "viagem_id": "v1", "quantidade": 50, "motivo": "erro", "status": "cancelado"},
+          {"owner_id": "o1", "viagem_id": "v2", "quantidade": 30, "motivo": "quebra", "status": "confirmado"}
+        ]
+      },
+      "esperado": {
+        "qtd_sobra": 360,
+        "custo_medio_unit_centavos": 205,
+        "custo_sobra_centavos": 73800,
+        "produtos_compativeis": true
+      }
+    },
+    {
+      "nome": "estoque_negativo_clampa_sobra_em_zero",
+      "entrada": {
+        "viagem_id": "v1",
+        "produto_origem": "   ",
+        "produto_destino": "Banana",
+        "compras": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "f1", "quantidade": 100, "preco_unit_centavos": 200, "status": "confirmado"}
+        ],
+        "vendas": [
+          {"owner_id": "o1", "viagem_id": "v1", "parceiro_id": "c1", "quantidade": 110, "preco_unit_centavos": 300, "status": "confirmado"}
+        ],
+        "perdas": []
+      },
+      "esperado": {
+        "qtd_sobra": 0,
+        "custo_medio_unit_centavos": 200,
+        "custo_sobra_centavos": 0,
+        "produtos_compativeis": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,324 @@
+{
+  "descricao": "Vetores de teste determinísticos para cálculo de fiado e créditos por cliente",
+  "casos": [
+    {
+      "nome": "venda_fiado_parcial_e_pagamento_posterior",
+      "entrada": {
+        "parceiro_id": null,
+        "vendas": [
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c1",
+            "quantidade": 100,
+            "preco_unit_centavos": 300,
+            "valor_pago_centavos": 10000,
+            "status": "confirmado"
+          }
+        ],
+        "pagamentos": [
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 8000,
+            "data": "2026-12-01",
+            "parceiro_id": "c1",
+            "status": "confirmado"
+          }
+        ]
+      },
+      "esperado": {
+        "total_em_aberto_centavos": 12000,
+        "por_cliente": {
+          "c1": {
+            "parceiro_id": "c1",
+            "total_vendido_centavos": 30000,
+            "total_pago_na_venda_centavos": 10000,
+            "total_pagamentos_centavos": 8000,
+            "saldo_devedor_centavos": 12000,
+            "credito_centavos": 0
+          }
+        }
+      }
+    },
+    {
+      "nome": "quitacao_total_e_credito_excedente",
+      "entrada": {
+        "parceiro_id": null,
+        "vendas": [
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c1",
+            "quantidade": 50,
+            "preco_unit_centavos": 200,
+            "valor_pago_centavos": 4000,
+            "status": "confirmado"
+          }
+        ],
+        "pagamentos": [
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 7500,
+            "data": "2026-12-02",
+            "origem": "pix",
+            "parceiro_id": "c1",
+            "status": "confirmado"
+          }
+        ]
+      },
+      "esperado": {
+        "total_em_aberto_centavos": 0,
+        "por_cliente": {
+          "c1": {
+            "parceiro_id": "c1",
+            "total_vendido_centavos": 10000,
+            "total_pago_na_venda_centavos": 4000,
+            "total_pagamentos_centavos": 7500,
+            "saldo_devedor_centavos": 0,
+            "credito_centavos": 1500
+          }
+        }
+      }
+    },
+    {
+      "nome": "multiplos_clientes_somados_credito_nao_abate_divida_alheia",
+      "entrada": {
+        "parceiro_id": null,
+        "vendas": [
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c2",
+            "quantidade": 50,
+            "preco_unit_centavos": 400,
+            "valor_pago_centavos": 5000,
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c1",
+            "quantidade": 50,
+            "preco_unit_centavos": 300,
+            "valor_pago_centavos": 15000,
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "viagem_id": "v2",
+            "parceiro_id": "c3",
+            "quantidade": 20,
+            "preco_unit_centavos": 400,
+            "valor_pago_centavos": 0,
+            "status": "confirmado"
+          }
+        ],
+        "pagamentos": [
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 5000,
+            "data": "2026-12-02",
+            "parceiro_id": "c2",
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "venda_id": "vd2",
+            "valor_centavos": 2000,
+            "data": "2026-12-03",
+            "parceiro_id": "c1",
+            "status": "confirmado"
+          }
+        ]
+      },
+      "esperado": {
+        "total_em_aberto_centavos": 18000,
+        "por_cliente": {
+          "c1": {
+            "parceiro_id": "c1",
+            "total_vendido_centavos": 15000,
+            "total_pago_na_venda_centavos": 15000,
+            "total_pagamentos_centavos": 2000,
+            "saldo_devedor_centavos": 0,
+            "credito_centavos": 2000
+          },
+          "c2": {
+            "parceiro_id": "c2",
+            "total_vendido_centavos": 20000,
+            "total_pago_na_venda_centavos": 5000,
+            "total_pagamentos_centavos": 5000,
+            "saldo_devedor_centavos": 10000,
+            "credito_centavos": 0
+          },
+          "c3": {
+            "parceiro_id": "c3",
+            "total_vendido_centavos": 8000,
+            "total_pago_na_venda_centavos": 0,
+            "total_pagamentos_centavos": 0,
+            "saldo_devedor_centavos": 8000,
+            "credito_centavos": 0
+          }
+        }
+      }
+    },
+    {
+      "nome": "ignora_pendentes_cancelados_e_sem_parceiro_id",
+      "entrada": {
+        "parceiro_id": null,
+        "vendas": [
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c1",
+            "quantidade": 10,
+            "preco_unit_centavos": 500,
+            "valor_pago_centavos": 1000,
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c1",
+            "quantidade": 10,
+            "preco_unit_centavos": 500,
+            "valor_pago_centavos": 0,
+            "status": "pendente"
+          },
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c1",
+            "quantidade": 10,
+            "preco_unit_centavos": 500,
+            "valor_pago_centavos": 0,
+            "status": "cancelado"
+          },
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "",
+            "quantidade": 10,
+            "preco_unit_centavos": 500,
+            "valor_pago_centavos": 0,
+            "status": "confirmado"
+          }
+        ],
+        "pagamentos": [
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 500,
+            "data": "2026-12-03",
+            "parceiro_id": "c1",
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 2000,
+            "data": "2026-12-03",
+            "parceiro_id": "c1",
+            "status": "pendente"
+          },
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 1000,
+            "data": "2026-12-03",
+            "parceiro_id": "c1",
+            "status": "cancelado"
+          },
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 1000,
+            "data": "2026-12-03",
+            "parceiro_id": null,
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 500,
+            "data": "2026-12-03",
+            "parceiro_id": "",
+            "status": "confirmado"
+          }
+        ]
+      },
+      "esperado": {
+        "total_em_aberto_centavos": 3500,
+        "por_cliente": {
+          "c1": {
+            "parceiro_id": "c1",
+            "total_vendido_centavos": 5000,
+            "total_pago_na_venda_centavos": 1000,
+            "total_pagamentos_centavos": 500,
+            "saldo_devedor_centavos": 3500,
+            "credito_centavos": 0
+          }
+        }
+      }
+    },
+    {
+      "nome": "filtro_por_parceiro_id_especifico",
+      "entrada": {
+        "parceiro_id": "c2",
+        "vendas": [
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c1",
+            "quantidade": 100,
+            "preco_unit_centavos": 300,
+            "valor_pago_centavos": 0,
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "viagem_id": "v1",
+            "parceiro_id": "c2",
+            "quantidade": 40,
+            "preco_unit_centavos": 250,
+            "valor_pago_centavos": 2000,
+            "status": "confirmado"
+          }
+        ],
+        "pagamentos": [
+          {
+            "owner_id": "o1",
+            "venda_id": "vd1",
+            "valor_centavos": 5000,
+            "data": "2026-12-04",
+            "parceiro_id": "c1",
+            "status": "confirmado"
+          },
+          {
+            "owner_id": "o1",
+            "venda_id": "vd2",
+            "valor_centavos": 3000,
+            "data": "2026-12-04",
+            "parceiro_id": "c2",
+            "status": "confirmado"
+          }
+        ]
+      },
+      "esperado": {
+        "total_em_aberto_centavos": 5000,
+        "por_cliente": {
+          "c2": {
+            "parceiro_id": "c2",
+            "total_vendido_centavos": 10000,
+            "total_pago_na_venda_centavos": 2000,
+            "total_pagamentos_centavos": 3000,
+            "saldo_devedor_centavos": 5000,
+            "credito_centavos": 0
+          }
+        }
+      }
+    }
+  ]
+}

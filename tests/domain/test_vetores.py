@@ -8,10 +8,12 @@ from typing import Any
 
 import pytest
 
-from domain.entidades import Compra, Gasto, Parceiro, Perda, Venda
+from domain.entidades import Compra, Gasto, Pagamento, Parceiro, Perda, Venda
 from domain.estoque import calcular_estoque
+from domain.fiado import calcular_fiado
 from domain.matching import encontrar_parceiro, normalizar_nome
 from domain.radar import simular_radar
+from domain.transferencia import calcular_transferencia_sobra
 from domain.viagem import resumir_viagem
 
 VECTORS_DIR = Path(__file__).resolve().parents[2] / "shared" / "test_vectors"
@@ -35,7 +37,14 @@ def _assert_sem_floats(obj: Any, trilha: str = "raiz") -> None:
 
 @pytest.mark.parametrize(
     "arquivo",
-    ["radar.json", "estoque.json", "viagem.json", "matching.json"],
+    [
+        "radar.json",
+        "estoque.json",
+        "viagem.json",
+        "matching.json",
+        "transferencia.json",
+        "fiado.json",
+    ],
 )
 def test_vetores_json_nao_contem_floats(arquivo: str) -> None:
     dados = _carregar_vetores(arquivo)
@@ -161,3 +170,72 @@ def test_matching_vetores(caso: dict[str, Any]) -> None:
     else:
         assert res.parceiro is not None
         assert res.parceiro.id == esp["parceiro_id"]
+
+
+TRANSFERENCIA_CASOS = _carregar_vetores("transferencia.json")["casos"]
+
+
+@pytest.mark.parametrize(
+    "caso", TRANSFERENCIA_CASOS, ids=[c["nome"] for c in TRANSFERENCIA_CASOS]
+)
+def test_transferencia_vetores(caso: dict[str, Any]) -> None:
+    ent = caso["entrada"]
+    esp = caso["esperado"]
+
+    compras = [Compra(**c) for c in ent["compras"]]
+    vendas = [Venda(**v) for v in ent["vendas"]]
+    perdas = [Perda(**p) for p in ent["perdas"]]
+
+    res = calcular_transferencia_sobra(
+        compras=compras,
+        vendas=vendas,
+        perdas=perdas,
+        viagem_id=ent["viagem_id"],
+        produto_origem=ent["produto_origem"],
+        produto_destino=ent["produto_destino"],
+    )
+
+    assert type(res.qtd_sobra) is int
+    assert type(res.custo_medio_unit_centavos) is int
+    assert type(res.custo_sobra_centavos) is int
+    assert type(res.produtos_compativeis) is bool
+    assert res.qtd_sobra == esp["qtd_sobra"]
+    assert res.custo_medio_unit_centavos == esp["custo_medio_unit_centavos"]
+    assert res.custo_sobra_centavos == esp["custo_sobra_centavos"]
+    assert res.produtos_compativeis is esp["produtos_compativeis"]
+
+
+FIADO_CASOS = _carregar_vetores("fiado.json")["casos"]
+
+
+@pytest.mark.parametrize("caso", FIADO_CASOS, ids=[c["nome"] for c in FIADO_CASOS])
+def test_fiado_vetores(caso: dict[str, Any]) -> None:
+    ent = caso["entrada"]
+    esp = caso["esperado"]
+
+    vendas = [Venda(**v) for v in ent["vendas"]]
+    pagamentos = [Pagamento(**p) for p in ent["pagamentos"]]
+
+    res = calcular_fiado(
+        vendas=vendas,
+        pagamentos=pagamentos,
+        parceiro_id=ent["parceiro_id"],
+    )
+
+    assert type(res.total_em_aberto_centavos) is int
+    assert res.total_em_aberto_centavos == esp["total_em_aberto_centavos"]
+    assert list(res.por_cliente.keys()) == sorted(esp["por_cliente"].keys())
+
+    for pid, c_esp in esp["por_cliente"].items():
+        c_obt = res.por_cliente[pid]
+        assert c_obt.parceiro_id == c_esp["parceiro_id"]
+        assert type(c_obt.total_vendido_centavos) is int
+        assert type(c_obt.total_pago_na_venda_centavos) is int
+        assert type(c_obt.total_pagamentos_centavos) is int
+        assert type(c_obt.saldo_devedor_centavos) is int
+        assert type(c_obt.credito_centavos) is int
+        assert c_obt.total_vendido_centavos == c_esp["total_vendido_centavos"]
+        assert c_obt.total_pago_na_venda_centavos == c_esp["total_pago_na_venda_centavos"]
+        assert c_obt.total_pagamentos_centavos == c_esp["total_pagamentos_centavos"]
+        assert c_obt.saldo_devedor_centavos == c_esp["saldo_devedor_centavos"]
+        assert c_obt.credito_centavos == c_esp["credito_centavos"]

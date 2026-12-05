@@ -4,8 +4,11 @@ from domain.aritmetica import div_arred
 from domain.entidades import (
     CANCELADO,
     CONFIRMADO,
+    ORIGEM_LANCAMENTO_NORMAL,
+    ORIGEM_LANCAMENTO_TRANSFERENCIA,
     ORIGEM_MANUAL,
     ORIGEM_PIX,
+    ORIGENS_LANCAMENTO,
     PENDENTE,
     TIPO_CLIENTE,
     TIPO_FORNECEDOR,
@@ -22,15 +25,29 @@ from domain.entidades import (
     Viagem,
 )
 from domain.estoque import calcular_estoque
+from domain.fiado import ResumoFiadoCliente, ResumoFiadoGeral, calcular_fiado
 from domain.matching import ResultadoMatch, encontrar_parceiro, normalizar_nome
 from domain.radar import CenarioRadar, ResultadoRadar, simular_radar
-from domain.viagem import ResumoViagem, resumir_viagem
+from domain.transferencia import (
+    ResultadoTransferencia,
+    calcular_transferencia_sobra,
+    produtos_sao_compativeis,
+)
+from domain.viagem import (
+    MetricasViagem,
+    ResumoViagem,
+    calcular_metricas_viagem,
+    resumir_viagem,
+)
 
 __all__ = [
     "CANCELADO",
     "CONFIRMADO",
+    "ORIGEM_LANCAMENTO_NORMAL",
+    "ORIGEM_LANCAMENTO_TRANSFERENCIA",
     "ORIGEM_MANUAL",
     "ORIGEM_PIX",
+    "ORIGENS_LANCAMENTO",
     "PENDENTE",
     "TIPO_CLIENTE",
     "TIPO_FORNECEDOR",
@@ -39,6 +56,7 @@ __all__ = [
     "CenarioRadar",
     "Compra",
     "Gasto",
+    "MetricasViagem",
     "Pagamento",
     "Parametros",
     "Parceiro",
@@ -46,13 +64,20 @@ __all__ = [
     "Produto",
     "ResultadoMatch",
     "ResultadoRadar",
+    "ResultadoTransferencia",
+    "ResumoFiadoCliente",
+    "ResumoFiadoGeral",
     "ResumoViagem",
     "Venda",
     "Viagem",
     "calcular_estoque",
+    "calcular_fiado",
+    "calcular_metricas_viagem",
+    "calcular_transferencia_sobra",
     "div_arred",
     "encontrar_parceiro",
     "normalizar_nome",
+    "produtos_sao_compativeis",
     "resumir_viagem",
     "simular_radar",
 ]
