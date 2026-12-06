@@ -873,3 +873,85 @@ def test_postgres_repo_list_viagens_get_e_upsert_parametros() -> None:
     assert 'ON CONFLICT ("id") DO UPDATE SET' in sql_upsert
     assert '"updated_at" = NOW()' in sql_upsert
     assert params_upsert == [doc_id, owner, 6000, 150000, 200, 400]
+
+
+def test_post_viagens_auth_e_validacao() -> None:
+    client, _repo = _make_client()
+
+    with client:
+        unauth = client.post("/api/v1/viagens", json={"origem": "CEASA Recife"})
+        assert unauth.status_code == 401
+
+        vazia = client.post(
+            "/api/v1/viagens",
+            headers={"Authorization": "Bearer app-secret"},
+            json={"origem": "   "},
+        )
+        assert vazia.status_code == 422
+
+        data_invalida = client.post(
+            "/api/v1/viagens",
+            headers={"Authorization": "Bearer app-secret"},
+            json={"origem": "CEASA Recife", "data": "06/12/2026"},
+        )
+        assert data_invalida.status_code == 422
+
+
+def test_post_viagens_abre_e_trata_conflito_ou_encerra_anterior() -> None:
+    client, _repo = _make_client()
+    headers = {"Authorization": "Bearer app-secret"}
+
+    with client:
+        criada = client.post(
+            "/api/v1/viagens",
+            headers=headers,
+            json={
+                "origem": "  CEASA   Caruaru  ",
+                "produto": "  tomate ",
+                "unidade": "caixa ",
+                "data": "2026-12-06",
+            },
+        )
+        assert criada.status_code == 201
+        body = criada.json()
+        assert body["ok"] is True
+        v1_id = body["viagem"]["id"]
+        assert body["viagem"]["origem"] == "CEASA Caruaru"
+        assert body["viagem"]["produto"] == "tomate"
+        assert body["viagem"]["unidade"] == "caixa"
+        assert body["viagem"]["data"] == "2026-12-06"
+        assert body["viagem"]["status"] == "aberta"
+        assert body["metricas"]["estoque"] == 0
+        assert body["metricas"]["lucro_centavos"] == 0
+
+        atual = client.get("/api/v1/viagens/atual", headers=headers)
+        assert atual.status_code == 200
+        assert atual.json()["viagem"]["id"] == v1_id
+
+        conflito = client.post(
+            "/api/v1/viagens",
+            headers=headers,
+            json={"origem": "CEASA Salvador"},
+        )
+        assert conflito.status_code == 409
+        assert conflito.json()["error"] == "viagem_ja_aberta"
+
+        nova = client.post(
+            "/api/v1/viagens",
+            headers=headers,
+            json={
+                "origem": "CEASA Salvador",
+                "produto": "manga",
+                "encerrar_anterior": True,
+            },
+        )
+        assert nova.status_code == 201
+        v2_id = nova.json()["viagem"]["id"]
+        assert v2_id != v1_id
+        assert nova.json()["viagem"]["status"] == "aberta"
+
+        historico = client.get("/api/v1/viagens", headers=headers)
+        assert historico.status_code == 200
+        por_id = {v["id"]: v for v in historico.json()["viagens"]}
+        assert por_id[v1_id]["status"] == "encerrada"
+        assert por_id[v2_id]["status"] == "aberta"

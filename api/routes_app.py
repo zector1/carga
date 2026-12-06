@@ -18,6 +18,7 @@ from domain.entidades import (
     ORIGEM_LANCAMENTO_NORMAL,
     TIPO_FORNECEDOR,
     VIAGEM_ABERTA,
+    VIAGEM_ENCERRADA,
     Compra,
     Parceiro,
 )
@@ -113,6 +114,35 @@ class CompraCreateBody(BaseModel):
     produto: str | None = None
     unidade: str | None = None
     origem_viagem: str | None = None
+
+
+class ViagemCreateBody(BaseModel):
+    """Payload para abrir uma nova viagem diretamente pelo aplicativo."""
+
+    origem: str
+    produto: str | None = None
+    unidade: str | None = None
+    data: str | None = None
+    encerrar_anterior: bool = False
+
+    @field_validator("origem")
+    @classmethod
+    def _validate_origem(cls, value: str) -> str:
+        limpo = " ".join(value.split()).strip()
+        if not limpo:
+            raise ValueError("origem não pode ser vazia")
+        return limpo
+
+    @field_validator("data")
+    @classmethod
+    def _validate_data(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        limpo = value.strip()
+        if not limpo:
+            return None
+        datetime.strptime(limpo, "%Y-%m-%d")
+        return limpo
 
 
 def _extract_api_token(request: Request) -> str | None:
@@ -506,6 +536,63 @@ def list_viagens(
         )
 
     return {"viagens": itens}
+
+
+@router.post("/viagens", status_code=201)
+def create_viagem(
+    body: ViagemCreateBody,
+    request: Request,
+    owner_id: str = Depends(require_owner),
+) -> JSONResponse:
+    """Abre uma nova viagem pelo aplicativo (opcionalmente encerrando a anterior)."""
+    repo = request.app.state.repo
+    mem_lock = get_owner_lock(owner_id)
+
+    with mem_lock:
+        db_lock = (
+            repo.owner_lock(owner_id)
+            if hasattr(repo, "owner_lock")
+            else nullcontext()
+        )
+        with db_lock:
+            atual = repo.get_viagem_aberta(owner_id)
+            if atual is not None:
+                if not body.encerrar_anterior:
+                    raise ApiError(409, "viagem_ja_aberta")
+                repo.update_record(
+                    "viagem", _row_id(atual), {"status": VIAGEM_ENCERRADA}
+                )
+
+            agora_brt = datetime.now(timezone.utc).astimezone(_BRT)
+            data_viagem = body.data or agora_brt.strftime("%Y-%m-%d")
+            produto_limpo = (body.produto or "").strip() or None
+            unidade_limpa = (body.unidade or "").strip() or None
+
+            viagem_id = build_appwrite_id(
+                f"viagem_{owner_id}_app_{uuid4().hex[:16]}"
+            )
+            viagem = repo.create_record_idempotent(
+                "viagem",
+                viagem_id,
+                {
+                    "owner_id": owner_id,
+                    "data": data_viagem,
+                    "origem": body.origem,
+                    "produto": produto_limpo,
+                    "unidade": unidade_limpa,
+                    "status": VIAGEM_ABERTA,
+                },
+            )
+            metricas, _ = _carregar_metricas_viagem(repo, owner_id, viagem_id)
+
+    return JSONResponse(
+        content={
+            "ok": True,
+            "viagem": _serialize_viagem(viagem),
+            "metricas": _serialize_metricas(metricas),
+        },
+        status_code=201,
+    )
 
 
 @router.get("/fiado")
