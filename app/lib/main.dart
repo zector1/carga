@@ -1,122 +1,174 @@
+/// Ponto de entrada e navegação principal do Carga App.
+library;
+
+import 'package:carga_app/state/carga_store.dart';
+import 'package:carga_app/ui/config_sheet.dart';
+import 'package:carga_app/ui/fiado_screen.dart';
+import 'package:carga_app/ui/historico_screen.dart';
+import 'package:carga_app/ui/painel_viagem_screen.dart';
+import 'package:carga_app/ui/radar_screen.dart';
+import 'package:carga_app/ui/theme.dart';
+import 'package:carga_app/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  runApp(const MyApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const CargaApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+/// Aplicação principal do Carga com suporte a [CargaStore] injetável para testes.
+class CargaApp extends StatefulWidget {
+  final CargaStore? store;
 
-  // This widget is the root of your application.
+  const CargaApp({super.key, this.store});
+
+  @override
+  State<CargaApp> createState() => _CargaAppState();
+}
+
+class _CargaAppState extends State<CargaApp> {
+  late final CargaStore _store;
+  late final bool _ownsStore;
+  int _tabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsStore = widget.store == null;
+    _store = widget.store ?? CargaStore();
+    if (!_store.initialized) {
+      _store.init();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsStore) {
+      _store.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+      title: 'Carga',
+      debugShowCheckedModeBanner: false,
+      theme: buildCargaTheme(),
+      home: _CargaShell(
+        store: _store,
+        tabIndex: _tabIndex,
+        onTabSelected: (index) {
+          setState(() {
+            _tabIndex = index;
+          });
+        },
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+class _CargaShell extends StatelessWidget {
+  final CargaStore store;
+  final int tabIndex;
+  final ValueChanged<int> onTabSelected;
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
+  const _CargaShell({
+    required this.store,
+    required this.tabIndex,
+    required this.onTabSelected,
+  });
 
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
+  static const _titulos = [
+    'Viagem',
+    'Radar',
+    'Histórico',
+    'Fiado',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final StatusPill statusBadge;
+        if (!store.isApiConfigured) {
+          statusBadge = StatusPill.neutral('Não configurado');
+        } else if (store.isOffline) {
+          statusBadge = StatusPill.warning('Offline');
+        } else {
+          statusBadge = StatusPill.positive('Online');
+        }
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(_titulos[tabIndex]),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: statusBadge,
+              ),
+              IconButton(
+                key: const Key('appbar_config_button'),
+                onPressed: () => showConfigSheet(context, store),
+                tooltip: 'Configurações',
+                icon: const Icon(Icons.settings_outlined),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+          body: IndexedStack(
+            index: tabIndex,
+            children: [
+              PainelViagemScreen(
+                store: store,
+                onGoToRadar: () => onTabSelected(1),
+                onGoToFiado: () => onTabSelected(3),
+                onOpenConfig: () => showConfigSheet(context, store),
+              ),
+              RadarScreen(
+                store: store,
+                onCompraFechada: () => onTabSelected(0),
+              ),
+              HistoricoScreen(store: store),
+              FiadoScreen(store: store),
+            ],
+          ),
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: CargaColors.border, width: 1),
+              ),
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
+            child: NavigationBar(
+              selectedIndex: tabIndex,
+              onDestinationSelected: onTabSelected,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.local_shipping_outlined),
+                  selectedIcon: Icon(Icons.local_shipping),
+                  label: 'Viagem',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.calculate_outlined),
+                  selectedIcon: Icon(Icons.calculate),
+                  label: 'Radar',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.history_outlined),
+                  selectedIcon: Icon(Icons.history),
+                  label: 'Histórico',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long),
+                  label: 'Fiado',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
