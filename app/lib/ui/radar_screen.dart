@@ -6,6 +6,7 @@ import 'package:carga_app/domain/domain.dart';
 import 'package:carga_app/state/carga_store.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'carga_icons.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -32,14 +33,17 @@ class _RadarScreenState extends State<RadarScreen> {
   late final TextEditingController _perdaController;
 
   late Parametros _ultimoParametroSincronizado;
+  late String _unidadeSelecionada;
 
   @override
   void initState() {
     super.initState();
     final params = widget.store.parametros;
     _ultimoParametroSincronizado = params;
+    _unidadeSelecionada =
+        normalizarUnidade(widget.store.viagemAtual?.viagem?.unidade) ?? 'un';
 
-    _qtdController = TextEditingController(text: '100');
+    _qtdController = TextEditingController(text: '200');
     _precoCompraController = TextEditingController(text: '30,00');
     _precoVendaController = TextEditingController(
       text: formatarBrlCentavos(
@@ -194,6 +198,7 @@ class _RadarScreenState extends State<RadarScreen> {
         store: widget.store,
         quantidade: inputs.qtd!,
         precoUnitCentavos: inputs.precoCompraCentavos!,
+        unidadeInicial: _unidadeSelecionada,
       ),
     );
 
@@ -209,6 +214,8 @@ class _RadarScreenState extends State<RadarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = CargaColors.of(context);
+    final t = CargaTextStyles.of(context);
     final inputs = _parseInputs();
     final resultado = inputs.isValid
         ? widget.store.simularRadar(
@@ -219,143 +226,220 @@ class _RadarScreenState extends State<RadarScreen> {
             perdaBps: inputs.perdaBps!,
           )
         : null;
+    final params = widget.store.parametros;
+    final minCenario = resultado?.cenarios['min'];
+    final esperadaCenario = resultado?.cenarios['esperada'];
+    final maxCenario = resultado?.cenarios['max'];
+    final mostrarFaixa = resultado != null &&
+        params.perdaMinBps != params.perdaMaxBps &&
+        minCenario != null &&
+        esperadaCenario != null &&
+        maxCenario != null;
+
+    final numericFieldStyle = CargaTextStyles.tabular(
+      t.metricMedium,
+    ).copyWith(fontSize: 20, fontWeight: FontWeight.w700);
+    final affixStyle = t.label.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      color: c.inkMuted,
+    );
+    const fieldPadding = EdgeInsets.symmetric(horizontal: 10, vertical: 10);
+    final podeFecharCompra =
+        inputs.qtd != null && inputs.precoCompraCentavos != null;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (resultado != null)
+            _ResultadoRadarCard(
+              key: const Key('radar_resultado_card'),
+              resultado: resultado,
+              qtd: inputs.qtd!,
+              precoCompraCentavos: inputs.precoCompraCentavos!,
+              unidade: _unidadeSelecionada,
+            )
+          else
+            const _ResultadoInvalidoCard(
+              key: Key('radar_resultado_invalido_card'),
+            ),
+          const SizedBox(height: 10),
           CargaCard(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Dados da carga',
-                style: CargaTextStyles.sectionTitle,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('radar_qtd_field'),
-                      controller: _qtdController,
-                      keyboardType: TextInputType.number,
-                      style: CargaTextStyles.tabular(CargaTextStyles.body),
-                      decoration: InputDecoration(
-                        labelText: 'Quantidade',
-                        errorText: inputs.qtdErro,
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      key: const Key('radar_perda_field'),
-                      controller: _perdaController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: CargaTextStyles.tabular(CargaTextStyles.body),
-                      decoration: InputDecoration(
-                        labelText: 'Perda esperada (%)',
-                        suffixText: '%',
-                        errorText: inputs.perdaErro,
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('radar_preco_compra_field'),
-                      controller: _precoCompraController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: CargaTextStyles.tabular(CargaTextStyles.body),
-                      decoration: InputDecoration(
-                        labelText: 'Preço compra (R\$)',
-                        prefixText: 'R\$ ',
-                        errorText: inputs.precoCompraErro,
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      key: const Key('radar_preco_venda_field'),
-                      controller: _precoVendaController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: CargaTextStyles.tabular(CargaTextStyles.body),
-                      decoration: InputDecoration(
-                        labelText: 'Venda esperada (R\$)',
-                        prefixText: 'R\$ ',
-                        errorText: inputs.precoVendaErro,
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('radar_custo_rota_field'),
-                controller: _custoRotaController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+            key: const Key('radar_dados_carga_card'),
+            backgroundColor: c.paper,
+            borderColor: c.inputBorder,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Dados da carga',
+                  style: t.eyebrow,
                 ),
-                style: CargaTextStyles.tabular(CargaTextStyles.body),
-                decoration: InputDecoration(
-                  labelText: 'Custo da rota (R\$)',
-                  prefixText: 'R\$ ',
-                  errorText: inputs.custoRotaErro,
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('radar_qtd_field'),
+                        controller: _qtdController,
+                        keyboardType: TextInputType.number,
+                        style: numericFieldStyle,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: fieldPadding,
+                          labelText: 'Quantidade',
+                          errorText: inputs.qtdErro,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('radar_perda_field'),
+                        controller: _perdaController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: numericFieldStyle,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: fieldPadding,
+                          labelText: 'Perda esperada (%)',
+                          suffixText: '%',
+                          suffixStyle: affixStyle,
+                          errorText: inputs.perdaErro,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
                 ),
-                onChanged: (_) => setState(() {}),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('radar_preco_compra_field'),
+                        controller: _precoCompraController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: numericFieldStyle,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: fieldPadding,
+                          labelText: 'Preço compra (R\$)',
+                          prefixText: 'R\$ ',
+                          prefixStyle: affixStyle,
+                          errorText: inputs.precoCompraErro,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('radar_preco_venda_field'),
+                        controller: _precoVendaController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: numericFieldStyle,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: fieldPadding,
+                          labelText: 'Venda esperada (R\$)',
+                          prefixText: 'R\$ ',
+                          prefixStyle: affixStyle,
+                          errorText: inputs.precoVendaErro,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('radar_custo_rota_field'),
+                  controller: _custoRotaController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: numericFieldStyle,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: fieldPadding,
+                    labelText: 'Custo da rota (R\$)',
+                    prefixText: 'R\$ ',
+                    prefixStyle: affixStyle,
+                    errorText: inputs.custoRotaErro,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Unidade da carga',
+                  style: t.label,
+                ),
+                const SizedBox(height: 6),
+                UnidadeQuickChips(
+                  key: const Key('radar_unidade_chips'),
+                  selecionada: _unidadeSelecionada,
+                  onSelected: (unidade) {
+                    setState(() {
+                      _unidadeSelecionada = unidade;
+                    });
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        if (resultado != null) ...[
-          _ResultadoRadarCard(
-            resultado: resultado,
-            custoRotaCentavos: inputs.custoRotaCentavos!,
-            params: widget.store.parametros,
-          ),
+          if (mostrarFaixa) ...[
+            const SizedBox(height: 12),
+            _FaixaCenariosCard(
+              minCenario: minCenario,
+              baseCenario: esperadaCenario,
+              maxCenario: maxCenario,
+            ),
+          ],
           const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const Key('radar_fechar_compra_button'),
+              onPressed:
+                  podeFecharCompra ? () => _abrirFecharCompra(inputs) : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CargaIcon(
+                    name: CargaIconName.packagePlus,
+                    size: 20,
+                    color: podeFecharCompra ? c.onAccent : c.inkMuted,
+                  ),
+                  const SizedBox(width: 8),
+                  const Text('Fechar compra'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              key: const Key('radar_salvar_padrao_button'),
+              onPressed:
+                  widget.store.isSaving ? null : () => _salvarPadrao(inputs),
+              child: const Text('Salvar padrão do Radar'),
+            ),
+          ),
         ],
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            key: const Key('radar_fechar_compra_button'),
-            onPressed: inputs.qtd != null && inputs.precoCompraCentavos != null
-                ? () => _abrirFecharCompra(inputs)
-                : null,
-            child: const Text('Fechar compra'),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            key: const Key('radar_salvar_padrao_button'),
-            onPressed: widget.store.isSaving ? null : () => _salvarPadrao(inputs),
-            child: const Text('Salvar padrão do Radar'),
-          ),
-        ),
-      ],
       ),
     );
   }
@@ -396,211 +480,429 @@ class _RadarInputs {
 
 class _ResultadoRadarCard extends StatelessWidget {
   final ResultadoRadar resultado;
-  final int custoRotaCentavos;
-  final Parametros params;
+  final int qtd;
+  final int precoCompraCentavos;
+  final String unidade;
 
   const _ResultadoRadarCard({
+    super.key,
     required this.resultado,
-    required this.custoRotaCentavos,
-    required this.params,
+    required this.qtd,
+    required this.precoCompraCentavos,
+    this.unidade = 'un',
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = CargaColors.of(context);
+    final t = CargaTextStyles.of(context);
     final esperada = resultado.cenarios['esperada']!;
+    final perdasEstimadas = qtd - esperada.vendaveis;
+    final unidadeCurta = formatarUnidadeExibicao(unidade);
+    final receitaHelper = perdasEstimadas == 0
+        ? '$qtd $unidadeCurta sem perda = ${esperada.vendaveis} vendáveis'
+        : '$qtd $unidadeCurta − $perdasEstimadas ${perdasEstimadas == 1 ? 'perda' : 'perdas'} = ${esperada.vendaveis} vendáveis';
     final margemBps = esperada.vendaEstimadaCentavos > 0
         ? divArred(
             esperada.lucroLiquidoCentavos * 10000,
             esperada.vendaEstimadaCentavos,
           )
         : 0;
-
-    final (veredito, pill, bg, border, corLucro) =
-        esperada.lucroLiquidoCentavos <= 0
+    final diffTetoCentavos =
+        precoCompraCentavos - esperada.precoEmpateCentavos;
+    final (tetoMensagem, tetoCor, tetoBg, tetoBorder, tetoIconeWidget) =
+        diffTetoCentavos > 0
             ? (
-                'Prejuízo',
-                StatusPill.danger('Prejuízo'),
-                CargaColors.dangerBg,
-                CargaColors.dangerBorder,
-                CargaColors.danger,
+                'Você está pagando ${formatarBrlCentavos(diffTetoCentavos)} acima do teto',
+                c.warning,
+                c.warningBg,
+                c.warningBorder,
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: c.warning,
+                ),
+              )
+            : diffTetoCentavos == 0
+                ? (
+                    'Preço no limite do teto de compra',
+                    c.inkMuted,
+                    c.surfaceSubtle,
+                    c.border,
+                    Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: c.inkMuted,
+                    ),
+                  )
+                : (
+                    '${formatarBrlCentavos(-diffTetoCentavos)} abaixo do teto de compra',
+                    c.positive,
+                    c.positiveBg,
+                    c.positiveBorder,
+                    CargaIcon(
+                      name: CargaIconName.check,
+                      size: 16,
+                      color: c.positive,
+                    ),
+                  );
+
+    final (veredito, stamp, corLucro) = esperada.lucroLiquidoCentavos < 0
+        ? (
+            'Prejuízo',
+            CargaStamp.red('PREJUÍZO'),
+            c.danger,
+          )
+        : esperada.lucroLiquidoCentavos == 0
+            ? (
+                'Empate',
+                CargaStamp.gray('EMPATE'),
+                c.neutral,
               )
             : margemBps < 1000
                 ? (
                     'Margem apertada',
-                    StatusPill.warning('Margem apertada'),
-                    CargaColors.warningBg,
-                    CargaColors.warningBorder,
-                    CargaColors.warning,
+                    CargaStamp.amber('MARGEM APERTADA'),
+                    c.warning,
                   )
                 : (
                     'Vale a compra',
-                    StatusPill.positive('Vale a compra'),
-                    CargaColors.surfaceSoft,
-                    CargaColors.positiveBorder,
-                    CargaColors.positive,
+                    CargaStamp.green('VALE A COMPRA'),
+                    c.positive,
                   );
 
-    final minCenario = resultado.cenarios['min'];
-    final maxCenario = resultado.cenarios['max'];
-    final mostrarFaixa = params.perdaMinBps != params.perdaMaxBps &&
-        minCenario != null &&
-        maxCenario != null;
+    const tilePadding = EdgeInsets.symmetric(horizontal: 10, vertical: 8);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CargaCard(
-          backgroundColor: bg,
-          borderColor: border,
-          padding: const EdgeInsets.all(16),
-          child: Column(
+    return CargaCard(
+      backgroundColor: c.paper,
+      borderColor: c.ink,
+      borderWidth: 2,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       'Lucro líquido esperado',
-                      style: CargaTextStyles.label,
+                      style: t.eyebrow,
                     ),
-                  ),
-                  pill,
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                formatarBrlCentavos(esperada.lucroLiquidoCentavos),
-                key: Key('radar_lucro_${veredito.toLowerCase()}'),
-                style: CargaTextStyles.metricHero.copyWith(color: corLucro),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: MetricTile(
-                      label: 'Margem líquida',
-                      value: formatarBpsPercentual(margemBps),
-                      valueColor: corLucro,
-                      backgroundColor: CargaColors.background,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: MetricTile(
-                      label: 'Ponto de equilíbrio',
-                      value: formatarBrlCentavos(esperada.precoEmpateCentavos),
-                      helper: 'Teto unitário de compra',
-                      backgroundColor: CargaColors.background,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: MetricTile(
-                      label: 'Custo total',
-                      value: formatarBrlCentavos(
-                        resultado.capitalNecessarioCentavos,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formatarBrlCentavos(esperada.lucroLiquidoCentavos),
+                        key: Key('radar_lucro_${veredito.toLowerCase()}'),
+                        style: t.metricHero.copyWith(
+                          fontSize: 32,
+                          color: corLucro,
+                        ),
                       ),
-                      helper:
-                          'Compra ${formatarBrlCentavos(resultado.investimentoCentavos)}',
-                      backgroundColor: CargaColors.background,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: MetricTile(
-                      label: 'Receita esperada',
-                      value: formatarBrlCentavos(
-                        esperada.vendaEstimadaCentavos,
-                      ),
-                      helper: '${esperada.vendaveis} un. vendáveis',
-                      backgroundColor: CargaColors.background,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: stamp,
               ),
             ],
           ),
-        ),
-        if (mostrarFaixa) ...[
-          const SizedBox(height: 12),
-          CargaCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Faixa por cenário de perda',
-                  style: CargaTextStyles.sectionTitle,
+                Expanded(
+                  child: MetricTile(
+                    label: 'Margem líquida',
+                    value: formatarBpsPercentual(margemBps),
+                    valueColor: corLucro,
+                    backgroundColor: c.ground,
+                    padding: tilePadding,
+                  ),
                 ),
-                const SizedBox(height: 10),
-                _CenarioLinha(
-                  titulo:
-                      'Conservador (${formatarBpsPercentual(maxCenario.perdaBps)})',
-                  cenario: maxCenario,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: MetricTile(
+                    label: 'Ponto de equilíbrio',
+                    value: formatarBrlCentavos(esperada.precoEmpateCentavos),
+                    helper: 'Teto máximo p/ não perder',
+                    backgroundColor: c.ground,
+                    padding: tilePadding,
+                  ),
                 ),
-                const Divider(),
-                _CenarioLinha(
-                  titulo: 'Base (${formatarBpsPercentual(esperada.perdaBps)})',
-                  cenario: esperada,
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: MetricTile(
+                    label: 'Custo total',
+                    value: formatarBrlCentavos(
+                      resultado.capitalNecessarioCentavos,
+                    ),
+                    helper:
+                        'Compra ${formatarBrlCentavos(resultado.investimentoCentavos)}',
+                    backgroundColor: c.ground,
+                    padding: tilePadding,
+                  ),
                 ),
-                const Divider(),
-                _CenarioLinha(
-                  titulo:
-                      'Otimista (${formatarBpsPercentual(minCenario.perdaBps)})',
-                  cenario: minCenario,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: MetricTile(
+                    label: 'Receita esperada',
+                    value: formatarBrlCentavos(
+                      esperada.vendaEstimadaCentavos,
+                    ),
+                    helper: receitaHelper,
+                    backgroundColor: c.ground,
+                    padding: tilePadding,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const ReceiptRule(),
+          const SizedBox(height: 8),
+          Container(
+            key: const Key('radar_teto_alerta'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: tetoBg,
+              borderRadius: BorderRadius.circular(CargaRadii.sm),
+              border: Border.all(color: tetoBorder, width: 1),
+            ),
+            child: Row(
+              children: [
+                tetoIconeWidget,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    tetoMensagem,
+                    style: CargaTextStyles.tabular(t.body).copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: tetoCor,
+                      height: 1.2,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
 
-class _CenarioLinha extends StatelessWidget {
-  final String titulo;
-  final CenarioRadar cenario;
+class _ResultadoInvalidoCard extends StatelessWidget {
+  const _ResultadoInvalidoCard({super.key});
 
-  const _CenarioLinha({
-    required this.titulo,
-    required this.cenario,
+  @override
+  Widget build(BuildContext context) {
+    final c = CargaColors.of(context);
+    final t = CargaTextStyles.of(context);
+    return CargaCard(
+      backgroundColor: c.warningBg,
+      borderColor: c.warningBorder,
+      borderWidth: 1.5,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Icon(
+            Icons.info_outline,
+            color: c.warning,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Há campos inválidos. Corrija os dados da carga para calcular o resultado.',
+              style: t.body.copyWith(
+                color: c.warning,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FaixaCenariosCard extends StatelessWidget {
+  final CenarioRadar minCenario;
+  final CenarioRadar baseCenario;
+  final CenarioRadar maxCenario;
+
+  const _FaixaCenariosCard({
+    required this.minCenario,
+    required this.baseCenario,
+    required this.maxCenario,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cor = cenario.lucroLiquidoCentavos >= 0
-        ? CargaColors.positive
-        : CargaColors.danger;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
+    final c = CargaColors.of(context);
+    final t = CargaTextStyles.of(context);
+    return CargaCard(
+      backgroundColor: c.paper,
+      borderColor: c.inputBorder,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  titulo,
-                  style: CargaTextStyles.tabular(CargaTextStyles.cardTitle),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Faixa por cenário de perda',
+                  style: t.sectionTitle,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${cenario.vendaveis} vendáveis — empate ${formatarBrlCentavos(cenario.precoEmpateCentavos)}',
-                  style: CargaTextStyles.tabular(CargaTextStyles.bodyMuted)
-                      .copyWith(fontSize: 12),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Lucro estimado',
+                style: t.label,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(CargaRadii.sm),
+            child: Container(
+              decoration: BoxDecoration(
+                color: c.ground,
+                borderRadius: BorderRadius.circular(CargaRadii.sm),
+                border: Border.all(color: c.borderSoft, width: 1),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _CenarioColuna(
+                        titulo:
+                            'Conservador (${formatarBpsPercentual(maxCenario.perdaBps)})',
+                        cenario: maxCenario,
+                      ),
+                    ),
+                    Container(width: 1, color: c.borderSoft),
+                    Expanded(
+                      child: _CenarioColuna(
+                        titulo:
+                            'Base (${formatarBpsPercentual(baseCenario.perdaBps)})',
+                        cenario: baseCenario,
+                        destaque: true,
+                      ),
+                    ),
+                    Container(width: 1, color: c.borderSoft),
+                    Expanded(
+                      child: _CenarioColuna(
+                        titulo:
+                            'Otimista (${formatarBpsPercentual(minCenario.perdaBps)})',
+                        cenario: minCenario,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-          const SizedBox(width: 10),
+        ],
+      ),
+    );
+  }
+}
+
+class _CenarioColuna extends StatelessWidget {
+  final String titulo;
+  final CenarioRadar cenario;
+  final bool destaque;
+
+  const _CenarioColuna({
+    required this.titulo,
+    required this.cenario,
+    this.destaque = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CargaColors.of(context);
+    final t = CargaTextStyles.of(context);
+    final (rotulo, corRotulo) = cenario.lucroLiquidoCentavos > 0
+        ? ('Lucro', c.positive)
+        : cenario.lucroLiquidoCentavos == 0
+            ? ('Empate', c.neutralDark)
+            : ('Prejuízo', c.danger);
+
+    return Container(
+      color: destaque ? c.paper : c.ground,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              titulo,
+              maxLines: 1,
+              style: CargaTextStyles.tabular(t.label).copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: c.ink,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
           Text(
-            formatarBrlCentavos(cenario.lucroLiquidoCentavos),
-            style: CargaTextStyles.metricSmall.copyWith(color: cor),
+            rotulo,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.label.copyWith(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: corRotulo,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              formatarBrlCentavos(cenario.lucroLiquidoCentavos),
+              maxLines: 1,
+              style: t.metricSmall.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: corRotulo,
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'teto ${formatarBrlCentavos(cenario.precoEmpateCentavos)}',
+              maxLines: 1,
+              style:
+                  CargaTextStyles.tabular(t.bodyMuted).copyWith(fontSize: 11),
+            ),
           ),
         ],
       ),
@@ -612,11 +914,13 @@ class _FecharCompraSheet extends StatefulWidget {
   final CargaStore store;
   final int quantidade;
   final int precoUnitCentavos;
+  final String unidadeInicial;
 
   const _FecharCompraSheet({
     required this.store,
     required this.quantidade,
     required this.precoUnitCentavos,
+    this.unidadeInicial = 'un',
   });
 
   @override
@@ -634,6 +938,7 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
   bool _exibirNovoFornecedor = false;
   bool _salvandoFornecedor = false;
   bool _enviandoCompra = false;
+  bool _unidadeEditadaManualmente = false;
   String? _erroModal;
 
   @override
@@ -646,10 +951,14 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
       _exibirNovoFornecedor = true;
     }
     final viagem = widget.store.viagemAtual?.viagem;
+    final unViagem = normalizarUnidade(viagem?.unidade);
+    final unPadrao = unViagem ?? normalizarUnidade(widget.unidadeInicial);
     if (viagem != null) {
       _produtoController.text = viagem.produto ?? '';
-      _unidadeController.text = viagem.unidade ?? '';
       _origemController.text = viagem.origem;
+    }
+    if (unPadrao != null) {
+      _unidadeController.text = unPadrao;
     }
   }
 
@@ -720,6 +1029,15 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
       return;
     }
 
+    final unidadeTexto = _unidadeController.text.trim();
+    final unidadeNormalizada = normalizarUnidade(unidadeTexto);
+    if (unidadeTexto.isNotEmpty && unidadeNormalizada == null) {
+      setState(() {
+        _erroModal = 'Informe uma unidade válida (ex.: un, cx, kg, sc).';
+      });
+      return;
+    }
+
     setState(() {
       _enviandoCompra = true;
       _erroModal = null;
@@ -734,9 +1052,7 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
         produto: _produtoController.text.trim().isEmpty
             ? null
             : _produtoController.text.trim(),
-        unidade: _unidadeController.text.trim().isEmpty
-            ? null
-            : _unidadeController.text.trim(),
+        unidade: unidadeNormalizada,
         origemViagem: _origemController.text.trim().isEmpty
             ? null
             : _origemController.text.trim(),
@@ -758,11 +1074,14 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = CargaColors.of(context);
+    final t = CargaTextStyles.of(context);
     final fornecedores = widget.store.fornecedores;
     final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
     final viewPadding = MediaQuery.viewPaddingOf(context).bottom;
     final totalCompra = widget.quantidade * widget.precoUnitCentavos;
     final busy = _salvandoFornecedor || _enviandoCompra;
+    final unidadeResumo = formatarUnidadeExibicao(_unidadeController.text);
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -778,48 +1097,56 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Fechar compra',
-                    style: CargaTextStyles.pageTitle,
+                    style: t.pageTitle,
                   ),
                 ),
                 IconButton(
                   onPressed: busy ? null : () => Navigator.of(context).pop(),
                   tooltip: 'Fechar',
-                  icon: const Icon(Icons.close),
+                  icon: CargaIcon(
+                    name: CargaIconName.close,
+                    size: 20,
+                    color: c.ink,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             CargaCard(
-              backgroundColor: CargaColors.surfaceSoft,
-              borderColor: CargaColors.positiveBorder,
+              backgroundColor: c.paper,
+              borderColor: c.ink,
+              borderWidth: 1.5,
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      '${widget.quantidade} un. x ${formatarBrlCentavos(widget.precoUnitCentavos)}',
-                      style: CargaTextStyles.tabular(CargaTextStyles.body),
+                      '${widget.quantidade} $unidadeResumo x ${formatarBrlCentavos(widget.precoUnitCentavos)}',
+                      style: CargaTextStyles.tabular(t.body)
+                          .copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
                   Text(
                     formatarBrlCentavos(totalCompra),
-                    style: CargaTextStyles.metricMedium.copyWith(
-                      color: CargaColors.primary,
+                    style: t.metricMedium.copyWith(
+                      color: c.ink,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            const ReceiptRule(),
+            const SizedBox(height: 12),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Fornecedor',
-                    style: CargaTextStyles.sectionTitle,
+                    style: t.sectionTitle,
                   ),
                 ),
                 TextButton(
@@ -871,14 +1198,15 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
             if (_exibirNovoFornecedor) ...[
               if (fornecedores.isNotEmpty) const SizedBox(height: 12),
               CargaCard(
-                backgroundColor: CargaColors.surfaceSubtle,
+                backgroundColor: c.paper,
+                borderColor: c.inputBorder,
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Cadastro rápido de fornecedor',
-                      style: CargaTextStyles.cardTitle,
+                      style: t.cardTitle,
                     ),
                     const SizedBox(height: 10),
                     TextField(
@@ -894,7 +1222,7 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
                       key: const Key('novo_fornecedor_telefone_field'),
                       controller: _novoFornecedorTelefoneController,
                       keyboardType: TextInputType.phone,
-                      style: CargaTextStyles.tabular(CargaTextStyles.body),
+                      style: CargaTextStyles.tabular(t.body),
                       decoration: const InputDecoration(
                         labelText: 'Telefone (opcional)',
                         hintText: '5511977776666',
@@ -907,12 +1235,12 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
                         key: const Key('novo_fornecedor_salvar_button'),
                         onPressed: busy ? null : _cadastrarFornecedor,
                         child: _salvandoFornecedor
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: CargaColors.primary,
+                                  color: c.ink,
                                 ),
                               )
                             : const Text('Salvar fornecedor'),
@@ -922,7 +1250,9 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
                 ),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            const ReceiptRule(),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -934,6 +1264,18 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
                       labelText: 'Produto (opcional)',
                       hintText: 'Abacaxi',
                     ),
+                    onChanged: (valor) {
+                      if (_unidadeController.text.trim().isEmpty ||
+                          !_unidadeEditadaManualmente) {
+                        final sugerida =
+                            widget.store.unidadeParaProduto(valor);
+                        if (sugerida != null &&
+                            sugerida != _unidadeController.text) {
+                          _unidadeController.text = sugerida;
+                        }
+                      }
+                      setState(() {});
+                    },
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -945,9 +1287,25 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
                       labelText: 'Unidade',
                       hintText: 'un / cx',
                     ),
+                    onChanged: (valor) {
+                      _unidadeEditadaManualmente = valor.trim().isNotEmpty;
+                      setState(() {});
+                    },
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            UnidadeQuickChips(
+              key: const Key('compra_unidade_chips'),
+              selecionada: _unidadeController.text,
+              enabled: !busy,
+              onSelected: (unidade) {
+                setState(() {
+                  _unidadeEditadaManualmente = true;
+                  _unidadeController.text = unidade;
+                });
+              },
             ),
             const SizedBox(height: 10),
             TextField(
@@ -964,14 +1322,14 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: CargaColors.dangerBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: CargaColors.dangerBorder),
+                  color: c.dangerBg,
+                  borderRadius: BorderRadius.circular(CargaRadii.sm),
+                  border: Border.all(color: c.dangerBorder),
                 ),
                 child: Text(
                   _erroModal!,
-                  style: CargaTextStyles.body.copyWith(
-                    color: CargaColors.danger,
+                  style: t.body.copyWith(
+                    color: c.danger,
                     fontSize: 13,
                   ),
                 ),
@@ -984,12 +1342,12 @@ class _FecharCompraSheetState extends State<_FecharCompraSheet> {
                 key: const Key('compra_confirmar_button'),
                 onPressed: busy ? null : _confirmarCompra,
                 child: _enviandoCompra
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: c.onAccent,
                         ),
                       )
                     : const Text('Confirmar compra'),

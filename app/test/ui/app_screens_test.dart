@@ -5,6 +5,7 @@ import 'package:carga_app/data/local_store.dart';
 import 'package:carga_app/domain/domain.dart';
 import 'package:carga_app/main.dart';
 import 'package:carga_app/state/carga_store.dart';
+import 'package:carga_app/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -111,6 +112,10 @@ void main() {
           return http.Response(jsonEncode({'parceiros': const []}), 200);
         }
         if (request.method == 'GET' &&
+            request.url.path == '/api/v1/produtos') {
+          return http.Response(jsonEncode({'produtos': const []}), 200);
+        }
+        if (request.method == 'GET' &&
             request.url.path == '/api/v1/parametros') {
           return http.Response(
             jsonEncode({
@@ -186,7 +191,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Configurações do servidor'), findsNothing);
-      expect(find.text('Online'), findsOneWidget);
+      expect(store.isOffline, isFalse);
+      expect(find.textContaining('Sincronizado às'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -233,13 +239,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Veredito e valores exatos do cenário base (400 bps = 4%)
-      expect(find.text('Vale a compra'), findsOneWidget);
+      expect(find.text('VALE A COMPRA'), findsOneWidget);
       expect(find.text('R\$ 1.530,00'), findsWidgets); // lucro líquido base
       expect(find.text('16,35%'), findsOneWidget); // margem 153000 / 936000
       expect(find.text('R\$ 2,66'), findsOneWidget); // ponto de equilíbrio
       expect(find.text('R\$ 7.830,00'), findsOneWidget); // capital necessário
       expect(find.text('R\$ 9.360,00'), findsOneWidget); // receita esperada
-      expect(find.text('2880 un. vendáveis'), findsOneWidget);
+      expect(find.text('3000 un. − 120 perdas = 2880 vendáveis'), findsOneWidget);
 
       // Faixa Conservador (700 bps) / Base (400 bps) / Otimista (200 bps)
       expect(find.text('Conservador (7%)'), findsOneWidget);
@@ -264,7 +270,7 @@ void main() {
         '1,00',
       );
       await tester.pumpAndSettle();
-      expect(find.text('Prejuízo'), findsOneWidget);
+      expect(find.byKey(const Key('radar_lucro_prejuízo')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -406,7 +412,7 @@ void main() {
       // Volta automaticamente para o Painel da Viagem com os dados atualizados
       expect(find.text('Ceasa SP'), findsOneWidget);
       expect(find.text('Banana Nanica (cx)'), findsOneWidget);
-      expect(find.text('Aberta'), findsOneWidget);
+      expect(find.text('ABERTA'), findsOneWidget);
       expect(find.text('50 cx'), findsOneWidget);
       expect(find.textContaining('Fazenda Sol'), findsOneWidget);
       expect(find.text('Compra fechada e registrada na viagem.'), findsOneWidget);
@@ -506,6 +512,31 @@ void main() {
             fiado: 0,
             custoMedio: 2000,
           ),
+          'lancamentos': [
+            {
+              'id': 'l-hist-compra-1',
+              'tipo': 'compra',
+              'viagem_id': 'viagem-0',
+              'parceiro_nome': 'Fazenda Petrolina',
+              'quantidade': 200,
+              'preco_unit_centavos': 2000,
+              'valor_total_centavos': 400000,
+              'status': 'confirmado',
+              'created_at': '2026-12-04T09:00:00Z',
+            },
+            {
+              'id': 'l-hist-venda-1',
+              'tipo': 'venda',
+              'viagem_id': 'viagem-0',
+              'parceiro_nome': 'Quitanda da Praça',
+              'quantidade': 200,
+              'preco_unit_centavos': 3100,
+              'valor_total_centavos': 620000,
+              'valor_pago_centavos': 620000,
+              'status': 'confirmado',
+              'created_at': '2026-12-04T15:00:00Z',
+            },
+          ],
         }),
       ]);
       await local.saveFiado(
@@ -544,22 +575,58 @@ void main() {
       // Aba 1: Painel da Viagem
       expect(find.text('Ceasa SP'), findsOneWidget);
       expect(find.text('Abacaxi Pérola (un)'), findsOneWidget);
+      expect(find.text('ESTOQUE RESTANTE'), findsOneWidget);
       expect(find.text('120 un'), findsOneWidget);
-      expect(find.text('R\$ 1.530,00'), findsOneWidget);
+      expect(find.text('VENDAS'), findsWidgets);
+      expect(find.text('R\$ 9.360,00'), findsWidgets);
       expect(find.text('R\$ 2.360,00'), findsOneWidget);
+      // Lucro / Saldo líquido não deve aparecer no painel principal
+      expect(find.text('Lucro / Saldo líquido'), findsNothing);
+      expect(find.text('R\$ 1.530,00'), findsNothing);
+
+      // Setor da viagem atual ocupa destaque substancial no topo da tela
+      final heroSize =
+          tester.getSize(find.byKey(const Key('painel_viagem_hero_card')));
+      expect(heroSize.height, greaterThan(300));
+
+      // Abre "Mais detalhes" para conferir Lucro / Saldo líquido e custos
+      await tester.tap(find.byKey(const Key('painel_mais_detalhes_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lucro / Saldo líquido'), findsOneWidget);
+      expect(find.text('R\$ 1.530,00'), findsOneWidget);
+      expect(find.text('Custos totais'), findsOneWidget);
+      expect(find.text('R\$ 7.830,00'), findsOneWidget);
+
+      await tester.tap(find.text('Fechar'));
+      await tester.pumpAndSettle();
+
+      // Confirma listas separadas de Compras e Vendas ao rolar (sem "Lançamentos confirmados")
+      expect(find.text('Lançamentos confirmados'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.textContaining('Diesel e pedágio'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('COMPRAS'), findsOneWidget);
+      expect(find.text('VENDAS'), findsWidgets);
+      expect(find.byType(CargaLedgerTile), findsNWidgets(3));
       expect(find.textContaining('Sitio Boa Vista'), findsOneWidget);
       expect(find.textContaining('Mercado Central'), findsOneWidget);
       expect(find.textContaining('Diesel e pedágio'), findsOneWidget);
       // Lançamento pendente não deve aparecer na lista de confirmados
       expect(find.textContaining('Rascunho Pendente'), findsNothing);
 
-      // Aba 3: Histórico e modal de detalhamento
+      // Aba 3: Histórico (Viagens, Compras e Vendas) e modal de detalhamento
       await tester.tap(find.text('Histórico').last);
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const Key('historico_tab_viagens')), findsOneWidget);
+      expect(find.byKey(const Key('historico_tab_compras')), findsOneWidget);
+      expect(find.byKey(const Key('historico_tab_vendas')), findsOneWidget);
+      expect(find.text('1 viagem · Lucro R\$ 1.500,00'), findsOneWidget);
       expect(find.text('Petrolina PE'), findsOneWidget);
-      expect(find.text('Encerrada'), findsOneWidget);
-      expect(find.text('R\$ 1.500,00'), findsOneWidget);
+      expect(find.text('ENCERRADA'), findsOneWidget);
 
       await tester.tap(find.text('Petrolina PE'));
       await tester.pumpAndSettle();
@@ -572,6 +639,50 @@ void main() {
       await tester.tap(find.text('Fechar'));
       await tester.pumpAndSettle();
 
+      // Sub-aba Compras: lista por data com parceiro, qtd x preço, total, viagem e linha de totais
+      await tester.tap(find.byKey(const Key('historico_tab_compras')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 compras · R\$ 10.450,00'), findsOneWidget);
+      expect(find.text('Sitio Boa Vista'), findsOneWidget);
+      expect(find.text('Fazenda Petrolina'), findsOneWidget);
+
+      // Busca por fornecedor filtra lista e recalcula totais
+      await tester.enterText(
+        find.byKey(const Key('historico_busca_field')),
+        'Petrolina',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 compra · R\$ 4.000,00'), findsOneWidget);
+      expect(find.text('Fazenda Petrolina'), findsOneWidget);
+      expect(find.text('Sitio Boa Vista'), findsNothing);
+
+      // Limpa busca e testa sub-aba Vendas (pago vs fiado)
+      await tester.tap(find.byKey(const Key('historico_limpar_filtros')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('historico_tab_vendas')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 vendas · R\$ 15.560,00'), findsOneWidget);
+      expect(find.text('Mercado Central'), findsOneWidget);
+      expect(find.text('Quitanda da Praça'), findsOneWidget);
+      expect(find.text('PAGO'), findsOneWidget);
+      expect(find.text('FIADO'), findsWidgets);
+
+      // Filtro por viagem na sub-aba Vendas
+      await tester.tap(find.byKey(const Key('historico_filtro_viagem')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Petrolina PE').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 venda · R\$ 6.200,00'), findsOneWidget);
+      expect(find.text('Quitanda da Praça'), findsOneWidget);
+      expect(find.text('Mercado Central'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('historico_limpar_filtros')));
+      await tester.pumpAndSettle();
+
       // Aba 4: Fiado
       await tester.tap(find.text('Fiado').last);
       await tester.pumpAndSettle();
@@ -582,7 +693,7 @@ void main() {
       expect(find.text('Mercado Central'), findsOneWidget);
       expect(find.text('R\$ 1.640,00'), findsOneWidget); // total pago cli-1
       expect(find.text('Quitanda da Praça'), findsOneWidget);
-      expect(find.text('Com crédito'), findsOneWidget);
+      expect(find.text('COM CRÉDITO'), findsOneWidget);
       expect(find.text('R\$ 150,00'), findsOneWidget);
 
       // Ordenação: Mercado Central (saldo 236000) aparece antes de Quitanda (saldo 0)
@@ -670,7 +781,7 @@ void main() {
 
       expect(find.text('CEASA Caruaru'), findsOneWidget);
       expect(find.text('Tomate (cx)'), findsOneWidget);
-      expect(find.text('Aberta'), findsOneWidget);
+      expect(find.text('ABERTA'), findsOneWidget);
       expect(find.text('Viagem aberta com sucesso.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -17,8 +17,13 @@ void main() {
     await tester.pumpWidget(const CargaApp());
     await tester.pumpAndSettle();
 
+    expect(find.text('Carga'), findsOneWidget);
+    expect(find.text('Ajustes'), findsOneWidget);
     expect(find.text('Viagem'), findsWidgets);
-    expect(find.text('Não configurado'), findsOneWidget);
+    expect(
+      find.textContaining('Servidor não configurado'),
+      findsOneWidget,
+    );
     expect(find.text('Nenhuma viagem aberta no momento'), findsOneWidget);
 
     await tester.tap(find.text('Simular compra no Radar'));
