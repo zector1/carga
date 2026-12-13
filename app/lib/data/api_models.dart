@@ -414,22 +414,28 @@ class ViagemHistoricoItem {
   final Viagem viagem;
   final ResumoViagem resumo;
   final MetricasViagem metricas;
+  final List<LancamentoViagemItem> lancamentos;
 
-  const ViagemHistoricoItem({
+  ViagemHistoricoItem({
     required this.viagem,
     required this.resumo,
     required this.metricas,
-  });
+    List<LancamentoViagemItem> lancamentos = const [],
+  }) : lancamentos = List<LancamentoViagemItem>.unmodifiable(lancamentos);
 
   factory ViagemHistoricoItem.fromJson(Map<String, dynamic> json) {
     final viagemMap = json['viagem'] is Map<String, dynamic>
         ? json['viagem'] as Map<String, dynamic>
         : json;
+    final lancamentosJson = json['lancamentos'] as List<dynamic>? ?? const [];
     return ViagemHistoricoItem(
       viagem: Viagem.fromJson(viagemMap),
       resumo: resumoViagemFromJson(json['resumo'] as Map<String, dynamic>),
       metricas:
           metricasViagemFromJson(json['metricas'] as Map<String, dynamic>),
+      lancamentos: lancamentosJson
+          .map((e) => LancamentoViagemItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 
@@ -437,18 +443,32 @@ class ViagemHistoricoItem {
         ...viagem.toJson(),
         'resumo': resumoViagemToJson(resumo),
         'metricas': metricasViagemToJson(metricas),
+        'lancamentos': lancamentos.map((e) => e.toJson()).toList(),
       };
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ViagemHistoricoItem &&
-          viagem == other.viagem &&
-          resumo == other.resumo &&
-          metricas == other.metricas;
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! ViagemHistoricoItem) return false;
+    if (viagem != other.viagem ||
+        resumo != other.resumo ||
+        metricas != other.metricas ||
+        lancamentos.length != other.lancamentos.length) {
+      return false;
+    }
+    for (var i = 0; i < lancamentos.length; i++) {
+      if (lancamentos[i] != other.lancamentos[i]) return false;
+    }
+    return true;
+  }
 
   @override
-  int get hashCode => Object.hash(viagem, resumo, metricas);
+  int get hashCode => Object.hash(
+        viagem,
+        resumo,
+        metricas,
+        Object.hashAll(lancamentos),
+      );
 }
 
 /// Consolidado de fiado de um cliente em `GET /api/v1/fiado`.
@@ -774,4 +794,98 @@ class AbrirViagemResponse {
 
   @override
   int get hashCode => Object.hash(ok, viagem, metricas);
+}
+
+/// Corpo da requisição `POST /api/v1/pagamentos` para registrar pagamento de fiado.
+class RegistrarPagamentoInput {
+  final String parceiroId;
+  final int valorCentavos;
+  final String origem;
+  final String? data;
+  final String? vendaId;
+
+  const RegistrarPagamentoInput({
+    required this.parceiroId,
+    required this.valorCentavos,
+    this.origem = origemManual,
+    this.data,
+    this.vendaId,
+  });
+
+  factory RegistrarPagamentoInput.fromJson(Map<String, dynamic> json) =>
+      RegistrarPagamentoInput(
+        parceiroId: json['parceiro_id'] as String,
+        valorCentavos: json['valor_centavos'] as int,
+        origem: (json['origem'] as String?) ?? origemManual,
+        data: json['data'] as String?,
+        vendaId: json['venda_id'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'parceiro_id': parceiroId.trim(),
+        'valor_centavos': valorCentavos,
+        'origem': origem,
+        if (data != null && data!.trim().isNotEmpty) 'data': data!.trim(),
+        if (vendaId != null && vendaId!.trim().isNotEmpty)
+          'venda_id': vendaId!.trim(),
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RegistrarPagamentoInput &&
+          parceiroId == other.parceiroId &&
+          valorCentavos == other.valorCentavos &&
+          origem == other.origem &&
+          data == other.data &&
+          vendaId == other.vendaId;
+
+  @override
+  int get hashCode =>
+      Object.hash(parceiroId, valorCentavos, origem, data, vendaId);
+}
+
+/// Resposta de `POST /api/v1/pagamentos`.
+class RegistrarPagamentoResponse {
+  final bool ok;
+  final Pagamento pagamento;
+  final FiadoPayload fiado;
+
+  const RegistrarPagamentoResponse({
+    required this.ok,
+    required this.pagamento,
+    required this.fiado,
+  });
+
+  factory RegistrarPagamentoResponse.fromJson(Map<String, dynamic> json) {
+    final rawPagamento = json['pagamento'] as Map<String, dynamic>;
+    final pagamentoJson = <String, dynamic>{
+      ...rawPagamento,
+      'owner_id': (rawPagamento['owner_id'] as String?) ?? '',
+      'venda_id': (rawPagamento['venda_id'] as String?) ?? '',
+      'data': (rawPagamento['data'] as String?) ?? '',
+    };
+    return RegistrarPagamentoResponse(
+      ok: (json['ok'] as bool?) ?? true,
+      pagamento: Pagamento.fromJson(pagamentoJson),
+      fiado: FiadoPayload.fromJson(json['fiado'] as Map<String, dynamic>),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'ok': ok,
+        'pagamento': pagamento.toJson(),
+        'fiado': fiado.toJson(),
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RegistrarPagamentoResponse &&
+          ok == other.ok &&
+          pagamento == other.pagamento &&
+          fiado == other.fiado;
+
+  @override
+  int get hashCode => Object.hash(ok, pagamento, fiado);
 }

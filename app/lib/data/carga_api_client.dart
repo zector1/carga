@@ -128,6 +128,31 @@ class CargaApiClient {
     return Parametros.fromJson(json);
   }
 
+  /// Lista os produtos e unidades padrão salvos na API (`GET /api/v1/produtos`).
+  Future<List<Produto>> listProdutos() async {
+    final json = await _requestJson('GET', '/api/v1/produtos');
+    final raw = json['produtos'] as List<dynamic>? ?? const [];
+    return raw
+        .map((e) => Produto.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Cadastra ou atualiza a unidade padrão de um produto (`PUT /api/v1/produtos`).
+  Future<Produto> salvarProduto({
+    required String nome,
+    required String unidade,
+  }) async {
+    final json = await _requestJson(
+      'PUT',
+      '/api/v1/produtos',
+      body: {
+        'nome': nome.trim(),
+        'unidade': unidade.trim(),
+      },
+    );
+    return Produto.fromJson(json['produto'] as Map<String, dynamic>);
+  }
+
   /// Fecha uma compra pelo Radar (`POST /api/v1/compras`).
   Future<FecharCompraResponse> fecharCompra(FecharCompraInput input) async {
     final json = await _requestJson(
@@ -146,6 +171,18 @@ class CargaApiClient {
       body: input.toJson(),
     );
     return AbrirViagemResponse.fromJson(json);
+  }
+
+  /// Registra um pagamento de cliente e retorna o fiado atualizado (`POST /api/v1/pagamentos`).
+  Future<RegistrarPagamentoResponse> registrarPagamento(
+    RegistrarPagamentoInput input,
+  ) async {
+    final json = await _requestJson(
+      'POST',
+      '/api/v1/pagamentos',
+      body: input.toJson(),
+    );
+    return RegistrarPagamentoResponse.fromJson(json);
   }
 
   Uri _buildUri(String path, Map<String, String>? queryParameters) {

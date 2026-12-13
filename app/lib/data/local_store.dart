@@ -16,7 +16,9 @@ class LocalStore {
   static const String _keyHistoricoViagens = 'carga_v1_historico_viagens';
   static const String _keyFiado = 'carga_v1_fiado';
   static const String _keyParceiros = 'carga_v1_parceiros';
+  static const String _keyProdutos = 'carga_v1_produtos';
   static const String _keyLastSyncAt = 'carga_v1_last_sync_at';
+  static const String _keyThemeMode = 'carga_v1_theme_mode';
 
   final SharedPreferences _prefs;
 
@@ -137,6 +139,24 @@ class LocalStore {
     await _prefs.setString(_keyParceiros, encoded);
   }
 
+  List<Produto> loadProdutos() {
+    final raw = _prefs.getString(_keyProdutos);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .map((e) => Produto.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveProdutos(List<Produto> produtos) async {
+    final encoded = jsonEncode(produtos.map((e) => e.toJson()).toList());
+    await _prefs.setString(_keyProdutos, encoded);
+  }
+
   DateTime? loadLastSyncAt() {
     final raw = _prefs.getString(_keyLastSyncAt);
     if (raw == null || raw.isEmpty) return null;
@@ -147,6 +167,18 @@ class LocalStore {
     await _prefs.setString(_keyLastSyncAt, timestamp.toUtc().toIso8601String());
   }
 
+  String loadThemeMode() {
+    final raw = _prefs.getString(_keyThemeMode);
+    if (raw == 'light' || raw == 'dark' || raw == 'system') {
+      return raw!;
+    }
+    return 'system';
+  }
+
+  Future<void> saveThemeMode(String mode) async {
+    await _prefs.setString(_keyThemeMode, mode);
+  }
+
   /// Remove apenas os caches de dados sincronizados, mantendo [ApiConfig] e [Parametros].
   Future<void> clearCaches() async {
     await Future.wait([
@@ -154,6 +186,7 @@ class LocalStore {
       _prefs.remove(_keyHistoricoViagens),
       _prefs.remove(_keyFiado),
       _prefs.remove(_keyParceiros),
+      _prefs.remove(_keyProdutos),
       _prefs.remove(_keyLastSyncAt),
     ]);
   }

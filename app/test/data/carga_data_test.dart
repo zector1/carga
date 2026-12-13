@@ -590,5 +590,249 @@ void main() {
       await recarregado.init();
       expect(recarregado.viagemAtual!.viagem!.id, 'viagem-nova');
     });
+
+    test('cache/reidratação de produtos, unidadeParaProduto e salvarUnidadeProduto',
+        () async {
+      final local = await LocalStore.getInstance();
+      await local.saveApiConfig(const ApiConfig(
+        baseUrl: 'http://localhost:8000',
+        token: 'tok-ok',
+        ownerId: '5511999990000',
+      ));
+
+      final mockClient = MockClient((request) async {
+        if (request.method == 'GET' &&
+            request.url.path == '/api/v1/produtos') {
+          return http.Response(
+            jsonEncode({
+              'produtos': [
+                {
+                  'id': 'prod-1',
+                  'owner_id': '5511999990000',
+                  'nome': 'Abacaxi',
+                  'unidade': 'un',
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.method == 'PUT' &&
+            request.url.path == '/api/v1/produtos') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'ok': true,
+              'produto': {
+                'id': 'prod-2',
+                'owner_id': '5511999990000',
+                'nome': body['nome'],
+                'unidade': body['unidade'],
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.method == 'GET' &&
+            request.url.path == '/api/v1/viagens/atual') {
+          return http.Response(
+            jsonEncode({
+              'viagem': null,
+              'metricas': null,
+              'lancamentos': const [],
+              'fiado_total_em_aberto_centavos': 0,
+            }),
+            200,
+          );
+        }
+        if (request.method == 'GET' &&
+            request.url.path == '/api/v1/viagens') {
+          return http.Response(jsonEncode({'viagens': const []}), 200);
+        }
+        if (request.method == 'GET' && request.url.path == '/api/v1/fiado') {
+          return http.Response(
+            jsonEncode({'total_em_aberto_centavos': 0, 'clientes': const []}),
+            200,
+          );
+        }
+        if (request.method == 'GET' &&
+            request.url.path == '/api/v1/parceiros') {
+          return http.Response(jsonEncode({'parceiros': const []}), 200);
+        }
+        if (request.method == 'GET' &&
+            request.url.path == '/api/v1/parametros') {
+          return http.Response(
+            jsonEncode({
+              'id': null,
+              'owner_id': '5511999990000',
+              'configurado': false,
+              'preco_venda_esperado_centavos': 0,
+              'custo_rota_centavos': 0,
+              'perda_min_bps': 0,
+              'perda_max_bps': 0,
+            }),
+            200,
+          );
+        }
+        return http.Response('unexpected ${request.method} ${request.url}', 404);
+      });
+
+      final store = CargaStore(localStore: local, httpClient: mockClient);
+      await store.init();
+
+      final synced = await store.sincronizarTudo();
+      expect(synced, isTrue);
+      expect(store.produtos.length, 1);
+      expect(store.unidadeParaProduto('abacaxi'), 'un');
+
+      final salvo = await store.salvarUnidadeProduto(
+        nome: 'Maçã Gala',
+        unidade: 'cx',
+      );
+      expect(salvo, isNotNull);
+      expect(salvo!.id, 'prod-2');
+      expect(store.unidadeParaProduto('maca gala'), 'cx');
+
+      // Reidrata em novo store sem rede e verifica fallback em viagemAtual/historico
+      final storeRecarregado = CargaStore(
+        localStore: await LocalStore.getInstance(),
+      );
+      await storeRecarregado.init();
+      expect(storeRecarregado.produtos.length, 2);
+      expect(storeRecarregado.unidadeParaProduto('MAÇÃ GALA'), 'cx');
+
+      // Fallback para historicoViagens quando produto não está em _produtos
+      await local.saveHistoricoViagens([
+        ViagemHistoricoItem.fromJson({
+          ..._viagemJson(id: 'v-hist', status: 'encerrada'),
+          'produto': 'Cebola Roxa',
+          'unidade': 'sc',
+          'resumo': {
+            'total_compras_centavos': 100000,
+            'total_vendas_centavos': 150000,
+            'total_gastos_centavos': 10000,
+            'lucro_centavos': 40000,
+            'estoque': 0,
+          },
+          'metricas': _metricasJson(estoque: 0),
+        }),
+      ]);
+      final storeComFallback = CargaStore(localStore: local);
+      await storeComFallback.init();
+      expect(storeComFallback.unidadeParaProduto('cebola roxa'), 'sc');
+    });
+
+    test(
+        'registrarPagamento envia POST /api/v1/pagamentos, atualiza fiado, viagemAtual e LocalStore',
+        () async {
+      final local = await LocalStore.getInstance();
+      await local.saveApiConfig(const ApiConfig(
+        baseUrl: 'http://localhost:8000',
+        token: 'tok-ok',
+        ownerId: '5511999990000',
+      ));
+      await local.saveViagemAtual(
+        ViagemAtualPayload.fromJson({
+          'viagem': _viagemJson(),
+          'metricas': _metricasJson(),
+          'lancamentos': const [],
+          'fiado_total_em_aberto_centavos': 236000,
+        }),
+      );
+      await local.saveFiado(
+        FiadoPayload.fromJson({
+          'total_em_aberto_centavos': 236000,
+          'clientes': [
+            {
+              'parceiro_id': 'cli-1',
+              'nome': 'Mercado Central',
+              'telefone': '5511988887777',
+              'total_vendido_centavos': 400000,
+              'total_pago_na_venda_centavos': 100000,
+              'total_pagamentos_centavos': 64000,
+              'saldo_devedor_centavos': 236000,
+              'credito_centavos': 0,
+            },
+          ],
+        }),
+      );
+
+      Map<String, dynamic>? capturedBody;
+      final mockClient = MockClient((request) async {
+        if (request.method == 'POST' &&
+            request.url.path == '/api/v1/pagamentos') {
+          capturedBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'ok': true,
+              'pagamento': {
+                'id': 'pag-1',
+                'owner_id': '5511999990000',
+                'venda_id': 'venda-1',
+                'parceiro_id': capturedBody!['parceiro_id'],
+                'valor_centavos': capturedBody!['valor_centavos'],
+                'data': '2026-12-06',
+                'origem': capturedBody!['origem'],
+                'status': 'confirmado',
+              },
+              'fiado': {
+                'total_em_aberto_centavos': 136000,
+                'clientes': [
+                  {
+                    'parceiro_id': 'cli-1',
+                    'nome': 'Mercado Central',
+                    'telefone': '5511988887777',
+                    'total_vendido_centavos': 400000,
+                    'total_pago_na_venda_centavos': 100000,
+                    'total_pagamentos_centavos': 164000,
+                    'saldo_devedor_centavos': 136000,
+                    'credito_centavos': 0,
+                  },
+                ],
+              },
+            }),
+            201,
+          );
+        }
+        return http.Response('unexpected ${request.method} ${request.url}', 404);
+      });
+
+      final store = CargaStore(localStore: local, httpClient: mockClient);
+      await store.init();
+
+      final resp = await store.registrarPagamento(
+        parceiroId: 'cli-1',
+        valorCentavos: 100000,
+        origem: origemPix,
+      );
+
+      expect(resp, isNotNull);
+      expect(resp!.ok, isTrue);
+      expect(resp.pagamento.id, 'pag-1');
+      expect(resp.pagamento.origem, origemPix);
+      expect(resp.pagamento.valorCentavos, 100000);
+      expect(capturedBody, {
+        'parceiro_id': 'cli-1',
+        'valor_centavos': 100000,
+        'origem': 'pix',
+      });
+
+      expect(store.fiado, isNotNull);
+      expect(store.fiado!.totalEmAbertoCentavos, 136000);
+      expect(store.fiado!.clientes.single.saldoDevedorCentavos, 136000);
+      expect(store.fiado!.clientes.single.totalPagamentosCentavos, 164000);
+      expect(store.viagemAtual!.fiadoTotalEmAbertoCentavos, 136000);
+      expect(store.isOffline, isFalse);
+      expect(store.lastSyncAt, isNotNull);
+
+      final storeRecarregado = CargaStore(
+        localStore: await LocalStore.getInstance(),
+      );
+      await storeRecarregado.init();
+      expect(storeRecarregado.fiado!.totalEmAbertoCentavos, 136000);
+      expect(storeRecarregado.viagemAtual!.fiadoTotalEmAbertoCentavos, 136000);
+    });
   });
 }

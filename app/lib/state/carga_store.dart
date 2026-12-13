@@ -6,6 +6,7 @@ import 'package:carga_app/data/carga_api_client.dart';
 import 'package:carga_app/data/local_store.dart';
 import 'package:carga_app/domain/domain.dart' as domain;
 import 'package:carga_app/domain/domain.dart' hide simularRadar;
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -28,7 +29,9 @@ class CargaStore extends ChangeNotifier {
   List<ViagemHistoricoItem> _historicoViagens = const [];
   FiadoPayload? _fiado;
   List<Parceiro> _parceiros = const [];
+  List<Produto> _produtos = const [];
   DateTime? _lastSyncAt;
+  ThemeMode _themeMode = ThemeMode.system;
 
   CargaStore({
     this._localStore,
@@ -50,7 +53,9 @@ class CargaStore extends ChangeNotifier {
   List<ViagemHistoricoItem> get historicoViagens => _historicoViagens;
   FiadoPayload? get fiado => _fiado;
   List<Parceiro> get parceiros => _parceiros;
+  List<Produto> get produtos => _produtos;
   DateTime? get lastSyncAt => _lastSyncAt;
+  ThemeMode get themeMode => _themeMode;
 
   /// Lista somente os parceiros do tipo `fornecedor`.
   List<Parceiro> get fornecedores => List<Parceiro>.unmodifiable(
@@ -61,6 +66,25 @@ class CargaStore extends ChangeNotifier {
   List<Parceiro> get clientes => List<Parceiro>.unmodifiable(
         _parceiros.where((p) => p.tipo == tipoCliente),
       );
+
+  /// Altera e persiste a preferência de tema (`system`, `light` ou `dark`).
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    notifyListeners();
+    final store = await _ensureLocalStore();
+    await store.saveThemeMode(switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    });
+  }
+
+  static ThemeMode _parseThemeMode(String raw) => switch (raw) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
 
   /// Limpa a última mensagem de erro exibida na interface.
   void limparErro() {
@@ -81,7 +105,9 @@ class CargaStore extends ChangeNotifier {
     );
     _fiado = store.loadFiado();
     _parceiros = List<Parceiro>.unmodifiable(store.loadParceiros());
+    _produtos = List<Produto>.unmodifiable(store.loadProdutos());
     _lastSyncAt = store.loadLastSyncAt();
+    _themeMode = _parseThemeMode(store.loadThemeMode());
     _syncClientConfig();
     _initialized = true;
     notifyListeners();
@@ -167,6 +193,7 @@ class CargaStore extends ChangeNotifier {
         executar(() => _fetchAndCacheFiado(store)),
         executar(() => _fetchAndCacheParceiros(store)),
         executar(() => _fetchAndCacheParametros(store)),
+        executar(() => _fetchAndCacheProdutos(store)),
       ]);
 
       if (primeiroErro == null) {
@@ -220,6 +247,77 @@ class CargaStore extends ChangeNotifier {
 
     if (sincronizar && novaConfig.isConfigured) {
       await sincronizarTudo();
+    }
+  }
+
+  /// Retorna a unidade padrão memorizada para [nomeProduto], ou fallback em viagens.
+  String? unidadeParaProduto(String? nomeProduto) {
+    if (nomeProduto == null) return null;
+    final alvoNorm = normalizarNome(nomeProduto);
+    if (alvoNorm.isEmpty) return null;
+
+    for (final prod in _produtos) {
+      if (normalizarNome(prod.nome) == alvoNorm) {
+        final un = normalizarUnidade(prod.unidade);
+        if (un != null) return un;
+      }
+    }
+
+    final atualViagem = _viagemAtual?.viagem;
+    if (atualViagem != null &&
+        atualViagem.produto != null &&
+        normalizarNome(atualViagem.produto!) == alvoNorm) {
+      final un = normalizarUnidade(atualViagem.unidade);
+      if (un != null) return un;
+    }
+
+    for (final item in _historicoViagens) {
+      final prodNome = item.viagem.produto;
+      if (prodNome != null && normalizarNome(prodNome) == alvoNorm) {
+        final un = normalizarUnidade(item.viagem.unidade);
+        if (un != null) return un;
+      }
+    }
+
+    return null;
+  }
+
+  /// Memoriza localmente a unidade padrão de um produto e tenta sincronizar via `PUT /api/v1/produtos`.
+  Future<Produto?> salvarUnidadeProduto({
+    required String nome,
+    required String unidade,
+  }) async {
+    final nomeLimpo = nome.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final unidadeLimpa = normalizarUnidade(unidade);
+    if (nomeLimpo.isEmpty ||
+        normalizarNome(nomeLimpo).isEmpty ||
+        unidadeLimpa == null) {
+      return null;
+    }
+
+    final store = await _ensureLocalStore();
+    final localProduto = Produto(
+      ownerId: _config.ownerId,
+      nome: nomeLimpo,
+      unidade: unidadeLimpa,
+    );
+    await _upsertProdutoLocal(store, localProduto);
+    notifyListeners();
+
+    if (!_config.isConfigured) {
+      return localProduto;
+    }
+
+    try {
+      final salvo = await _client.salvarProduto(
+        nome: nomeLimpo,
+        unidade: unidadeLimpa,
+      );
+      await _upsertProdutoLocal(store, salvo);
+      notifyListeners();
+      return salvo;
+    } on CargaApiException {
+      return localProduto;
     }
   }
 
@@ -359,6 +457,56 @@ class CargaStore extends ChangeNotifier {
     }
   }
 
+  /// Registra um pagamento de cliente via `POST /api/v1/pagamentos` e atualiza o fiado.
+  Future<RegistrarPagamentoResponse?> registrarPagamento({
+    required String parceiroId,
+    required int valorCentavos,
+    String origem = origemManual,
+    String? data,
+    String? vendaId,
+  }) async {
+    if (!_requireConfigured(
+      mensagemOffline:
+          'Configure a URL e o token da API para registrar pagamentos.',
+    )) {
+      return null;
+    }
+
+    _isSaving = true;
+    _erroSync = null;
+    _ultimoStatusCodeErro = null;
+    notifyListeners();
+
+    try {
+      final resp = await _client.registrarPagamento(
+        RegistrarPagamentoInput(
+          parceiroId: parceiroId,
+          valorCentavos: valorCentavos,
+          origem: origem,
+          data: data,
+          vendaId: vendaId,
+        ),
+      );
+      final store = await _ensureLocalStore();
+      _fiado = resp.fiado;
+      await store.saveFiado(resp.fiado);
+      if (_viagemAtual != null) {
+        _viagemAtual = _viagemAtual!.copyWith(
+          fiadoTotalEmAbertoCentavos: resp.fiado.totalEmAbertoCentavos,
+        );
+        await store.saveViagemAtual(_viagemAtual!);
+      }
+      await _marcarSyncSucesso(store);
+      return resp;
+    } on CargaApiException catch (e) {
+      _registrarErro(e);
+      return null;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
   Future<LocalStore> _ensureLocalStore() async {
     return _localStore ??= await LocalStore.getInstance();
   }
@@ -455,6 +603,19 @@ class CargaStore extends ChangeNotifier {
     }
   }
 
+  Future<void> _fetchAndCacheProdutos(LocalStore store) async {
+    try {
+      final lista = await _client.listProdutos();
+      _produtos = List<Produto>.unmodifiable(lista);
+      await store.saveProdutos(lista);
+    } on CargaApiException catch (e) {
+      if (e.statusCode == 404) {
+        return;
+      }
+      rethrow;
+    }
+  }
+
   bool _parametrosRemotosConfigurados(Parametros remote) {
     return (remote.id != null && remote.id!.isNotEmpty) ||
         remote.precoVendaEsperadoCentavos > 0 ||
@@ -473,6 +634,19 @@ class CargaStore extends ChangeNotifier {
       ..sort((a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()));
     _parceiros = List<Parceiro>.unmodifiable(atualizada);
     await store.saveParceiros(atualizada);
+  }
+
+  Future<void> _upsertProdutoLocal(LocalStore store, Produto produto) async {
+    final alvoNorm = normalizarNome(produto.nome);
+    final atualizada = _produtos
+        .where((p) =>
+            (alvoNorm.isNotEmpty && normalizarNome(p.nome) != alvoNorm) ||
+            (alvoNorm.isEmpty && p != produto))
+        .toList()
+      ..add(produto)
+      ..sort((a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()));
+    _produtos = List<Produto>.unmodifiable(atualizada);
+    await store.saveProdutos(atualizada);
   }
 
   Future<void> _aplicarFechamentoCompra(
@@ -531,6 +705,19 @@ class CargaStore extends ChangeNotifier {
         ),
       );
     }
+
+    final prodNome = resp.viagem.produto?.trim();
+    final prodUnidade = normalizarUnidade(resp.viagem.unidade);
+    if (prodNome != null && prodNome.isNotEmpty && prodUnidade != null) {
+      await _upsertProdutoLocal(
+        store,
+        Produto(
+          ownerId: resp.viagem.ownerId,
+          nome: prodNome,
+          unidade: prodUnidade,
+        ),
+      );
+    }
   }
 
   Future<void> _aplicarAberturaViagem(
@@ -580,6 +767,19 @@ class CargaStore extends ChangeNotifier {
       historicoAtualizado,
     );
     await store.saveHistoricoViagens(historicoAtualizado);
+
+    final prodNome = resp.viagem.produto?.trim();
+    final prodUnidade = normalizarUnidade(resp.viagem.unidade);
+    if (prodNome != null && prodNome.isNotEmpty && prodUnidade != null) {
+      await _upsertProdutoLocal(
+        store,
+        Produto(
+          ownerId: resp.viagem.ownerId,
+          nome: prodNome,
+          unidade: prodUnidade,
+        ),
+      );
+    }
   }
 
   Future<void> _marcarSyncSucesso(LocalStore store) async {
