@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+from domain.matching import normalizar_nome
 from functions.common.evolution_client import MediaDownload
 from functions.common.ids import build_appwrite_id
 
@@ -137,6 +138,29 @@ class InMemoryRepo:
             for r in self._tbl("parceiro").values()
             if r.get("owner_id") == owner_id
         ]
+
+    def list_produtos(self, owner_id: str) -> list[dict[str, Any]]:
+        produtos = [
+            dict(r)
+            for r in self._tbl("produto").values()
+            if r.get("owner_id") == owner_id
+        ]
+        produtos.sort(key=lambda r: str(r.get("nome") or "").lower())
+        return produtos
+
+    def upsert_produto(
+        self, owner_id: str, nome: str, unidade: str
+    ) -> dict[str, Any]:
+        nome_limpo = " ".join(nome.split()).strip()
+        doc_id = build_appwrite_id(f"produto_{owner_id}_{normalizar_nome(nome_limpo)}")
+        payload = {
+            "owner_id": owner_id,
+            "nome": nome_limpo,
+            "unidade": unidade,
+        }
+        if doc_id in self._tbl("produto"):
+            return self.update_record("produto", doc_id, payload)
+        return self.create_record("produto", doc_id, payload)
 
     def get_viagem_aberta(self, owner_id: str) -> dict[str, Any] | None:
         for r in reversed(list(self._tbl("viagem").values())):

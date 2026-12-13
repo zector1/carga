@@ -24,6 +24,7 @@ except ModuleNotFoundError:
 
 
 from functions.common.ids import build_appwrite_id
+from domain.matching import normalizar_nome
 
 _DEFAULT_SCHEMA_PATH = (
     Path(__file__).resolve().parents[1] / "infra" / "postgres" / "schema.sql"
@@ -425,6 +426,52 @@ class PostgresRepo:
                 cur.execute(query, (owner_id,))
                 rows = cur.fetchall()
         return [_normalize_row(r) for r in rows]
+
+    def list_produtos(self, owner_id: str) -> list[dict[str, Any]]:
+        """Lista os produtos do owner ordenados alfabeticamente por nome."""
+        query = sql.SQL(
+            "SELECT * FROM {tbl} WHERE {c_owner} = %s ORDER BY LOWER({c_nome}) ASC"
+        ).format(
+            tbl=sql.Identifier("produto"),
+            c_owner=sql.Identifier("owner_id"),
+            c_nome=sql.Identifier("nome"),
+        )
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, (owner_id,))
+                rows = cur.fetchall()
+        return [_normalize_row(r) for r in rows]
+
+    def upsert_produto(
+        self, owner_id: str, nome: str, unidade: str
+    ) -> dict[str, Any]:
+        """Cria ou atualiza a unidade padrão de um produto do owner de forma atômica."""
+        nome_limpo = " ".join(nome.split()).strip()
+        doc_id = build_appwrite_id(f"produto_{owner_id}_{normalizar_nome(nome_limpo)}")
+        query = sql.SQL(
+            "INSERT INTO {tbl} ({c_id}, {c_owner}, {c_nome}, {c_unidade}) "
+            "VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT ({c_id}) DO UPDATE SET "
+            "{c_nome} = EXCLUDED.{c_nome}, "
+            "{c_unidade} = EXCLUDED.{c_unidade}, "
+            "{c_updated} = NOW() "
+            "RETURNING *"
+        ).format(
+            tbl=sql.Identifier("produto"),
+            c_id=sql.Identifier("id"),
+            c_owner=sql.Identifier("owner_id"),
+            c_nome=sql.Identifier("nome"),
+            c_unidade=sql.Identifier("unidade"),
+            c_updated=sql.Identifier("updated_at"),
+        )
+        params = (doc_id, owner_id, nome_limpo, unidade)
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                row = cur.fetchone()
+        if row is None:
+            raise RuntimeError(f"Upsert em produto falhou para {owner_id}/{nome_limpo}")
+        return _normalize_row(row)
 
     def get_viagem_aberta(self, owner_id: str) -> dict[str, Any] | None:
         """Retorna a viagem aberta mais recente do owner, se existir."""

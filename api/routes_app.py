@@ -16,11 +16,15 @@ from pydantic import BaseModel, Field, StrictInt, field_validator, model_validat
 from domain.entidades import (
     CONFIRMADO,
     ORIGEM_LANCAMENTO_NORMAL,
+    ORIGEM_MANUAL,
+    ORIGENS_PAGAMENTO,
     TIPO_FORNECEDOR,
     VIAGEM_ABERTA,
     VIAGEM_ENCERRADA,
     Compra,
+    Pagamento,
     Parceiro,
+    normalizar_unidade,
 )
 from domain.fiado import calcular_fiado
 from domain.matching import encontrar_parceiro, normalizar_nome
@@ -145,6 +149,50 @@ class ViagemCreateBody(BaseModel):
         return limpo
 
 
+class ProdutoUpsertBody(BaseModel):
+    """Payload para cadastrar ou atualizar a unidade padrão de um produto."""
+
+    nome: str
+    unidade: str
+
+    @field_validator("nome")
+    @classmethod
+    def _validate_nome(cls, value: str) -> str:
+        limpo = " ".join(value.split()).strip()
+        if not limpo or not normalizar_nome(limpo):
+            raise ValueError("nome não pode ser vazio")
+        return limpo
+
+
+class PagamentoCreateBody(BaseModel):
+    """Payload para registrar um pagamento de fiado pelo aplicativo."""
+
+    parceiro_id: str
+    valor_centavos: StrictInt = Field(..., gt=0)
+    origem: str = ORIGEM_MANUAL
+    data: str | None = None
+    venda_id: str | None = None
+
+    @field_validator("parceiro_id")
+    @classmethod
+    def _validate_parceiro_id(cls, value: str) -> str:
+        limpo = value.strip()
+        if not limpo:
+            raise ValueError("parceiro_id não pode ser vazio")
+        return limpo
+
+    @field_validator("data")
+    @classmethod
+    def _validate_data(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        limpo = value.strip()
+        if not limpo:
+            return None
+        datetime.strptime(limpo, "%Y-%m-%d")
+        return limpo
+
+
 def _extract_api_token(request: Request) -> str | None:
     auth = request.headers.get("authorization", "").strip()
     if auth:
@@ -228,6 +276,49 @@ def _row_to_parceiro(row: dict[str, Any]) -> Parceiro:
     )
 
 
+def _validar_unidade_opcional(unidade: str | None) -> str | None:
+    """Valida a unidade informada pelo app; rejeita valores sem letras (ex.: '8000')."""
+    if unidade is None or not unidade.strip():
+        return None
+    normalizada = normalizar_unidade(unidade)
+    if normalizada is None:
+        raise ApiError(422, "unidade_invalida")
+    return normalizada
+
+
+def _resolver_e_memorizar_unidade_produto(
+    repo: Any,
+    owner_id: str,
+    produto_limpo: str | None,
+    unidade_limpa: str | None,
+) -> str | None:
+    """Memoriza a unidade do produto ou herda a unidade cadastrada quando omitida."""
+    if not produto_limpo:
+        return unidade_limpa
+    if unidade_limpa is not None:
+        if hasattr(repo, "upsert_produto"):
+            repo.upsert_produto(owner_id, produto_limpo, unidade_limpa)
+        return unidade_limpa
+    if hasattr(repo, "list_produtos"):
+        alvo_norm = normalizar_nome(produto_limpo)
+        if alvo_norm:
+            for row in repo.list_produtos(owner_id):
+                if normalizar_nome(str(row.get("nome") or "")) == alvo_norm:
+                    herdada = normalizar_unidade(row.get("unidade"))
+                    if herdada is not None:
+                        return herdada
+    return None
+
+
+def _serialize_produto(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": _row_id(row),
+        "owner_id": str(row.get("owner_id") or ""),
+        "nome": str(row.get("nome") or ""),
+        "unidade": normalizar_unidade(row.get("unidade")) or str(row.get("unidade") or ""),
+    }
+
+
 def _serialize_viagem(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": _row_id(row),
@@ -235,7 +326,7 @@ def _serialize_viagem(row: dict[str, Any]) -> dict[str, Any]:
         "data": str(row.get("data") or ""),
         "origem": str(row.get("origem") or ""),
         "produto": row.get("produto"),
-        "unidade": row.get("unidade"),
+        "unidade": normalizar_unidade(row.get("unidade")),
         "status": str(row.get("status") or ""),
         "created_at": row.get("$createdAt") or row.get("created_at"),
         "updated_at": row.get("$updatedAt") or row.get("updated_at"),
@@ -491,23 +582,36 @@ def list_viagens(
     request: Request,
     owner_id: str = Depends(require_owner),
 ) -> dict[str, Any]:
-    """Lista o histórico de viagens do owner com resumo e métricas."""
+    """Lista o histórico de viagens do owner com resumo, métricas e lançamentos."""
     repo = request.app.state.repo
     viagens = repo.list_viagens(owner_id)
+    parceiros_rows = repo.list_parceiros(owner_id)
+    parceiro_nomes = {
+        _row_id(p): str(p.get("nome") or "")
+        for p in parceiros_rows
+        if _row_id(p)
+    }
 
     compras_por_viagem: dict[str, list[Any]] = defaultdict(list)
     vendas_por_viagem: dict[str, list[Any]] = defaultdict(list)
     gastos_por_viagem: dict[str, list[Any]] = defaultdict(list)
     perdas_por_viagem: dict[str, list[Any]] = defaultdict(list)
+    lancamentos_por_viagem: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     for row in repo.list_lancamentos("compra", owner_id, status=CONFIRMADO):
         vid = str(row.get("viagem_id") or "")
         if vid:
             compras_por_viagem[vid].append(_to_compra(row))
+            lancamentos_por_viagem[vid].append(
+                _serialize_lancamento("compra", row, parceiro_nomes)
+            )
     for row in repo.list_lancamentos("venda", owner_id, status=CONFIRMADO):
         vid = str(row.get("viagem_id") or "")
         if vid:
             vendas_por_viagem[vid].append(_to_venda(row))
+            lancamentos_por_viagem[vid].append(
+                _serialize_lancamento("venda", row, parceiro_nomes)
+            )
     for row in repo.list_lancamentos("gasto", owner_id, status=CONFIRMADO):
         vid = str(row.get("viagem_id") or "")
         if vid:
@@ -527,11 +631,16 @@ def list_viagens(
             perdas_por_viagem[vid],
             viagem_id=vid,
         )
+        lancs = sorted(
+            lancamentos_por_viagem[vid],
+            key=lambda item: (item["created_at"], item["tipo"], item["id"]),
+        )
         itens.append(
             {
                 **_serialize_viagem(viagem),
                 "resumo": _serialize_resumo(metricas.resumo),
                 "metricas": _serialize_metricas(metricas),
+                "lancamentos": lancs,
             }
         )
 
@@ -566,7 +675,10 @@ def create_viagem(
             agora_brt = datetime.now(timezone.utc).astimezone(_BRT)
             data_viagem = body.data or agora_brt.strftime("%Y-%m-%d")
             produto_limpo = (body.produto or "").strip() or None
-            unidade_limpa = (body.unidade or "").strip() or None
+            unidade_limpa = _validar_unidade_opcional(body.unidade)
+            unidade_limpa = _resolver_e_memorizar_unidade_produto(
+                repo, owner_id, produto_limpo, unidade_limpa
+            )
 
             viagem_id = build_appwrite_id(
                 f"viagem_{owner_id}_app_{uuid4().hex[:16]}"
@@ -595,13 +707,8 @@ def create_viagem(
     )
 
 
-@router.get("/fiado")
-def get_fiado(
-    request: Request,
-    owner_id: str = Depends(require_owner),
-) -> dict[str, Any]:
-    """Retorna o consolidado de fiado em aberto e por cliente."""
-    repo = request.app.state.repo
+def _build_fiado_response(repo: Any, owner_id: str) -> dict[str, Any]:
+    """Monta o consolidado de fiado em aberto e por cliente ordenado."""
     fiado = _calcular_fiado_owner(repo, owner_id)
 
     parceiros_by_id = {
@@ -631,13 +738,128 @@ def get_fiado(
         )
 
     clientes.sort(
-        key=lambda c: (-c["saldo_devedor_centavos"], c["nome"].lower())
+        key=lambda c: (
+            -c["saldo_devedor_centavos"],
+            -c["credito_centavos"],
+            c["nome"].lower(),
+        )
     )
 
     return {
         "total_em_aberto_centavos": int(fiado.total_em_aberto_centavos),
         "clientes": clientes,
     }
+
+
+@router.get("/fiado")
+def get_fiado(
+    request: Request,
+    owner_id: str = Depends(require_owner),
+) -> dict[str, Any]:
+    """Retorna o consolidado de fiado em aberto e por cliente."""
+    repo = request.app.state.repo
+    return _build_fiado_response(repo, owner_id)
+
+
+@router.post("/pagamentos", status_code=201)
+def create_pagamento(
+    body: PagamentoCreateBody,
+    request: Request,
+    owner_id: str = Depends(require_owner),
+) -> JSONResponse:
+    """Registra um pagamento de fiado confirmado e retorna o consolidado atualizado."""
+    origem_limpa = body.origem.strip().lower()
+    if origem_limpa not in ORIGENS_PAGAMENTO:
+        raise ApiError(422, "origem_invalida")
+
+    repo = request.app.state.repo
+    mem_lock = get_owner_lock(owner_id)
+
+    with mem_lock:
+        db_lock = (
+            repo.owner_lock(owner_id)
+            if hasattr(repo, "owner_lock")
+            else nullcontext()
+        )
+        with db_lock:
+            parceiro_row = repo.get_record("parceiro", body.parceiro_id)
+            if (
+                parceiro_row is None
+                or str(parceiro_row.get("owner_id") or "") != owner_id
+            ):
+                raise ApiError(404, "parceiro_not_found")
+            parceiro_id = _row_id(parceiro_row) or body.parceiro_id
+
+            data_pagamento = body.data or datetime.now(timezone.utc).astimezone(
+                _BRT
+            ).strftime("%Y-%m-%d")
+
+            venda_id_resolvida = (body.venda_id or "").strip()
+            if not venda_id_resolvida:
+                vendas_parceiro = [
+                    v
+                    for v in repo.list_lancamentos(
+                        "venda", owner_id, status=CONFIRMADO
+                    )
+                    if str(v.get("parceiro_id") or "") == parceiro_id
+                ]
+                if vendas_parceiro:
+                    vendas_parceiro.sort(
+                        key=lambda v: str(
+                            v.get("$createdAt") or v.get("created_at") or ""
+                        )
+                    )
+                    venda_id_resolvida = _row_id(vendas_parceiro[-1])
+
+            ent = Pagamento(
+                owner_id=owner_id,
+                venda_id=venda_id_resolvida,
+                parceiro_id=parceiro_id,
+                valor_centavos=body.valor_centavos,
+                data=data_pagamento,
+                origem=origem_limpa,
+                status=CONFIRMADO,
+            )
+            pagamento_id = build_appwrite_id(
+                f"pagamento_{owner_id}_app_{uuid4().hex[:16]}"
+            )
+            pagamento_row = repo.create_record_idempotent(
+                "pagamento",
+                pagamento_id,
+                {
+                    "owner_id": ent.owner_id,
+                    "venda_id": ent.venda_id,
+                    "parceiro_id": ent.parceiro_id,
+                    "valor_centavos": ent.valor_centavos,
+                    "data": ent.data,
+                    "origem": ent.origem,
+                    "status": ent.status,
+                },
+            )
+            fiado_payload = _build_fiado_response(repo, owner_id)
+
+    return JSONResponse(
+        status_code=201,
+        content={
+            "ok": True,
+            "pagamento": {
+                "id": _row_id(pagamento_row) or pagamento_id,
+                "owner_id": owner_id,
+                "parceiro_id": parceiro_id,
+                "venda_id": venda_id_resolvida,
+                "valor_centavos": int(ent.valor_centavos),
+                "data": ent.data,
+                "origem": ent.origem,
+                "status": ent.status,
+                "created_at": str(
+                    pagamento_row.get("$createdAt")
+                    or pagamento_row.get("created_at")
+                    or ""
+                ),
+            },
+            "fiado": fiado_payload,
+        },
+    )
 
 
 @router.get("/parceiros")
@@ -717,6 +939,34 @@ def put_parametros(
     return _serialize_parametros(owner_id, row)
 
 
+@router.get("/produtos")
+def list_produtos(
+    request: Request,
+    owner_id: str = Depends(require_owner),
+) -> dict[str, Any]:
+    """Lista os produtos e unidades padrão cadastrados para o owner."""
+    repo = request.app.state.repo
+    rows = repo.list_produtos(owner_id) if hasattr(repo, "list_produtos") else []
+    produtos = [_serialize_produto(r) for r in rows]
+    produtos.sort(key=lambda p: (p["nome"].lower(), p["id"]))
+    return {"produtos": produtos}
+
+
+@router.put("/produtos")
+def put_produto(
+    body: ProdutoUpsertBody,
+    request: Request,
+    owner_id: str = Depends(require_owner),
+) -> dict[str, Any]:
+    """Cadastra ou atualiza a unidade padrão de um produto."""
+    repo = request.app.state.repo
+    unidade_limpa = _validar_unidade_opcional(body.unidade)
+    if unidade_limpa is None:
+        raise ApiError(422, "unidade_invalida")
+    row = repo.upsert_produto(owner_id, body.nome, unidade_limpa)
+    return {"ok": True, "produto": _serialize_produto(row)}
+
+
 @router.post("/compras", status_code=201)
 def create_compra(
     body: CompraCreateBody,
@@ -735,7 +985,10 @@ def create_compra(
         )
         with db_lock:
             produto_limpo = (body.produto or "").strip() or None
-            unidade_limpa = (body.unidade or "").strip() or None
+            unidade_limpa = _validar_unidade_opcional(body.unidade)
+            unidade_limpa = _resolver_e_memorizar_unidade_produto(
+                repo, owner_id, produto_limpo, unidade_limpa
+            )
             origem_limpa = (body.origem_viagem or "").strip() or None
 
             viagem = repo.get_viagem_aberta(owner_id)

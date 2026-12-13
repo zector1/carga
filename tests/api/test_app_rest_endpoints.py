@@ -955,3 +955,470 @@ def test_post_viagens_abre_e_trata_conflito_ou_encerra_anterior() -> None:
         por_id = {v["id"]: v for v in historico.json()["viagens"]}
         assert por_id[v1_id]["status"] == "encerrada"
         assert por_id[v2_id]["status"] == "aberta"
+
+
+def test_unidade_numerica_rejeitada_e_sanitizada() -> None:
+    client, _repo = _make_client()
+    headers = {"Authorization": "Bearer app-secret"}
+
+    with client:
+        abrir_invalida = client.post(
+            "/api/v1/viagens",
+            headers=headers,
+            json={"origem": "CEASA", "unidade": "8000"},
+        )
+        assert abrir_invalida.status_code == 422
+        assert abrir_invalida.json()["error"] == "unidade_invalida"
+
+        compra_invalida = client.post(
+            "/api/v1/compras",
+            headers=headers,
+            json={
+                "quantidade": 8000,
+                "preco_unit_centavos": 200,
+                "parceiro_nome": "João Silva",
+                "produto": "abacaxi",
+                "unidade": "8000",
+            },
+        )
+        assert compra_invalida.status_code == 422
+        assert compra_invalida.json()["error"] == "unidade_invalida"
+
+
+def test_get_viagens_inclui_lancamentos_de_compras_e_vendas() -> None:
+    client, _repo = _make_client()
+    headers = {"Authorization": "Bearer app-secret"}
+
+    with client:
+        compra = client.post(
+            "/api/v1/compras",
+            headers=headers,
+            json={
+                "quantidade": 100,
+                "preco_unit_centavos": 200,
+                "parceiro_nome": "Sitio Sol",
+                "produto": "abacaxi",
+                "unidade": "un",
+                "origem_viagem": "CEASA Recife",
+            },
+        )
+        assert compra.status_code == 201
+
+        resp = client.get("/api/v1/viagens", headers=headers)
+        assert resp.status_code == 200
+        viagens = resp.json()["viagens"]
+        assert len(viagens) == 1
+        lancs = viagens[0]["lancamentos"]
+        assert len(lancs) == 1
+        assert lancs[0]["tipo"] == "compra"
+        assert lancs[0]["parceiro_nome"] == "Sitio Sol"
+        assert lancs[0]["quantidade"] == 100
+        assert lancs[0]["preco_unit_centavos"] == 200
+        assert lancs[0]["valor_total_centavos"] == 20000
+
+
+def test_produtos_get_put_validacao_e_heranca_viagem_e_compra() -> None:
+    client, _repo = _make_client()
+    headers = {"Authorization": "Bearer app-secret"}
+
+    with client:
+        # Lista inicial vazia
+        vazio = client.get("/api/v1/produtos", headers=headers)
+        assert vazio.status_code == 200
+        assert vazio.json() == {"produtos": []}
+
+        # Rejeita unidade numérica (422 unidade_invalida), unidade vazia e nome vazio
+        un_num = client.put(
+            "/api/v1/produtos",
+            headers=headers,
+            json={"nome": "Tomate", "unidade": "8000"},
+        )
+        assert un_num.status_code == 422
+        assert un_num.json()["error"] == "unidade_invalida"
+
+        un_vazia = client.put(
+            "/api/v1/produtos",
+            headers=headers,
+            json={"nome": "Tomate", "unidade": "   "},
+        )
+        assert un_vazia.status_code == 422
+        assert un_vazia.json()["error"] == "unidade_invalida"
+
+        nome_vazio = client.put(
+            "/api/v1/produtos",
+            headers=headers,
+            json={"nome": "   ", "unidade": "cx"},
+        )
+        assert nome_vazio.status_code == 422
+
+        # PUT cria e depois atualiza mesmo produto (case/acentos normalizados)
+        criado = client.put(
+            "/api/v1/produtos",
+            headers=headers,
+            json={"nome": "  Maçã   Gala ", "unidade": "cx"},
+        )
+        assert criado.status_code == 200
+        assert criado.json()["ok"] is True
+        prod_id = criado.json()["produto"]["id"]
+        assert criado.json()["produto"]["nome"] == "Maçã Gala"
+        assert criado.json()["produto"]["unidade"] == "cx"
+
+        atualizado = client.put(
+            "/api/v1/produtos",
+            headers=headers,
+            json={"nome": "maca gala", "unidade": "kg"},
+        )
+        assert atualizado.status_code == 200
+        assert atualizado.json()["produto"]["id"] == prod_id
+        assert atualizado.json()["produto"]["unidade"] == "kg"
+
+        # Abrir viagem com produto + unidade memoriza automaticamente o produto
+        v1 = client.post(
+            "/api/v1/viagens",
+            headers=headers,
+            json={"origem": "CEASA Caruaru", "produto": "Tomate", "unidade": "cx"},
+        )
+        assert v1.status_code == 201
+        assert v1.json()["viagem"]["unidade"] == "cx"
+
+        lista = client.get("/api/v1/produtos", headers=headers)
+        assert lista.status_code == 200
+        por_nome = {p["nome"]: p["unidade"] for p in lista.json()["produtos"]}
+        assert por_nome["Tomate"] == "cx"
+
+        # Nova viagem sem unidade informada herda 'cx' de 'Tomate' (case-insensitive)
+        v2 = client.post(
+            "/api/v1/viagens",
+            headers=headers,
+            json={
+                "origem": "CEASA Salvador",
+                "produto": "tomate",
+                "encerrar_anterior": True,
+            },
+        )
+        assert v2.status_code == 201
+        assert v2.json()["viagem"]["unidade"] == "cx"
+
+        # Fechar compra memoriza unidade do produto e herda em nova viagem quando omitida
+        c1 = client.post(
+            "/api/v1/compras",
+            headers=headers,
+            json={
+                "quantidade": 50,
+                "preco_unit_centavos": 4000,
+                "parceiro_nome": "Sitio Verde",
+                "produto": "Cebola Roxa",
+                "unidade": "sc",
+            },
+        )
+        assert c1.status_code == 201
+
+        # Encerra viagem atual abrindo outra sem produto e depois compra Cebola Roxa sem unidade
+        v3 = client.post(
+            "/api/v1/viagens",
+            headers=headers,
+            json={"origem": "CEASA Recife", "encerrar_anterior": True},
+        )
+        assert v3.status_code == 201
+        assert v3.json()["viagem"]["unidade"] is None
+
+        c2 = client.post(
+            "/api/v1/compras",
+            headers=headers,
+            json={
+                "quantidade": 20,
+                "preco_unit_centavos": 3500,
+                "parceiro_nome": "Sitio Verde",
+                "produto": "cebola roxa",
+            },
+        )
+        assert c2.status_code == 201
+        assert c2.json()["viagem"]["produto"] == "cebola roxa"
+        assert c2.json()["viagem"]["unidade"] == "sc"
+
+
+def test_postgres_repo_list_e_upsert_produto() -> None:
+    pool = _FakePool()
+    repo = PostgresRepo("postgresql://u:p@localhost:5432/carga", pool=pool)
+    ts = datetime(2026, 12, 6, 12, 0, 0, tzinfo=timezone.utc)
+    owner = "5511999999999"
+    expected_id = build_appwrite_id(f"produto_{owner}_tomate")
+
+    pool.state["fetchall_queue"].append(
+        [
+            {
+                "id": expected_id,
+                "owner_id": owner,
+                "nome": "Tomate",
+                "unidade": "cx",
+                "created_at": ts,
+                "updated_at": ts,
+            }
+        ]
+    )
+    produtos = repo.list_produtos(owner)
+    assert len(produtos) == 1
+    assert produtos[0]["$id"] == expected_id
+    sql_list, params_list = pool.state["executed"][0]
+    assert 'ORDER BY LOWER("nome") ASC' in sql_list
+    assert params_list == [owner]
+
+    pool.state["fetchone_queue"].append(
+        {
+            "id": expected_id,
+            "owner_id": owner,
+            "nome": "Tomate",
+            "unidade": "cx",
+            "created_at": ts,
+            "updated_at": ts,
+        }
+    )
+    upserted = repo.upsert_produto(owner, "  Tomate ", "cx")
+    assert upserted["$id"] == expected_id
+    assert upserted["unidade"] == "cx"
+    sql_upsert, params_upsert = pool.state["executed"][1]
+    assert 'ON CONFLICT ("id") DO UPDATE SET' in sql_upsert
+    assert '"unidade" = EXCLUDED."unidade"' in sql_upsert
+    assert '"updated_at" = NOW()' in sql_upsert
+    assert params_upsert == [expected_id, owner, "Tomate", "cx"]
+
+
+def test_post_pagamentos_parcial_total_e_credito() -> None:
+    client, repo = _make_client()
+    headers = {"Authorization": "Bearer app-secret"}
+    owner = "5511999999999"
+
+    repo.seed(
+        "parceiro",
+        "cli-1",
+        {
+            "owner_id": owner,
+            "tipo": "cliente",
+            "nome": "Mercado Central",
+            "telefone": "5511911111111",
+        },
+    )
+    repo.seed(
+        "parceiro",
+        "cli-2",
+        {
+            "owner_id": owner,
+            "tipo": "cliente",
+            "nome": "Sacolão Norte",
+            "telefone": None,
+        },
+    )
+    repo.seed(
+        "parceiro",
+        "cli-sem-venda",
+        {
+            "owner_id": owner,
+            "tipo": "cliente",
+            "nome": "Quitanda Nova",
+            "telefone": None,
+        },
+    )
+
+    # cli-1: duas vendas confirmadas (10000 + 20000 = 30000, pago na venda 5000 -> deve 25000)
+    repo.seed(
+        "venda",
+        "v-1",
+        {
+            "owner_id": owner,
+            "viagem_id": "viag-1",
+            "parceiro_id": "cli-1",
+            "quantidade": 2,
+            "preco_unit_centavos": 5000,
+            "valor_pago_centavos": 5000,
+            "status": CONFIRMADO,
+            "$createdAt": "2026-12-01T10:00:00+00:00",
+        },
+    )
+    repo.seed(
+        "venda",
+        "v-2",
+        {
+            "owner_id": owner,
+            "viagem_id": "viag-1",
+            "parceiro_id": "cli-1",
+            "quantidade": 4,
+            "preco_unit_centavos": 5000,
+            "valor_pago_centavos": 0,
+            "status": CONFIRMADO,
+            "$createdAt": "2026-12-02T10:00:00+00:00",
+        },
+    )
+    # cli-2: venda confirmada de 10000 -> deve 10000
+    repo.seed(
+        "venda",
+        "v-3",
+        {
+            "owner_id": owner,
+            "viagem_id": "viag-1",
+            "parceiro_id": "cli-2",
+            "quantidade": 2,
+            "preco_unit_centavos": 5000,
+            "valor_pago_centavos": 0,
+            "status": CONFIRMADO,
+            "$createdAt": "2026-12-03T10:00:00+00:00",
+        },
+    )
+
+    with client:
+        # 1) Pagamento parcial de cli-1 (10000 de 25000 -> sobra 15000; total geral cai de 35000 para 25000)
+        r_parcial = client.post(
+            "/api/v1/pagamentos",
+            headers=headers,
+            json={
+                "parceiro_id": "cli-1",
+                "valor_centavos": 10000,
+                "origem": " PIX ",
+                "data": "2026-12-06",
+            },
+        )
+        assert r_parcial.status_code == 201
+        b1 = r_parcial.json()
+        assert b1["ok"] is True
+        pag1 = b1["pagamento"]
+        assert pag1["owner_id"] == owner
+        assert pag1["parceiro_id"] == "cli-1"
+        assert pag1["venda_id"] == "v-2"
+        assert type(pag1["valor_centavos"]) is int
+        assert pag1["valor_centavos"] == 10000
+        assert pag1["data"] == "2026-12-06"
+        assert pag1["origem"] == "pix"
+        assert pag1["status"] == CONFIRMADO
+
+        assert b1["fiado"]["total_em_aberto_centavos"] == 25000
+        por_cli_1 = {c["parceiro_id"]: c for c in b1["fiado"]["clientes"]}
+        assert por_cli_1["cli-1"]["saldo_devedor_centavos"] == 15000
+        assert por_cli_1["cli-1"]["total_pagamentos_centavos"] == 10000
+        assert por_cli_1["cli-1"]["credito_centavos"] == 0
+        assert por_cli_1["cli-2"]["saldo_devedor_centavos"] == 10000
+
+        # 2) Pagamento total restante de cli-1 (15000 -> zera cli-1; total geral cai para 10000)
+        r_total = client.post(
+            "/api/v1/pagamentos",
+            headers=headers,
+            json={
+                "parceiro_id": "cli-1",
+                "valor_centavos": 15000,
+                "venda_id": "v-1",
+            },
+        )
+        assert r_total.status_code == 201
+        b2 = r_total.json()
+        assert b2["pagamento"]["venda_id"] == "v-1"
+        assert b2["pagamento"]["origem"] == "manual"
+        assert b2["fiado"]["total_em_aberto_centavos"] == 10000
+        por_cli_2 = {c["parceiro_id"]: c for c in b2["fiado"]["clientes"]}
+        assert por_cli_2["cli-1"]["saldo_devedor_centavos"] == 0
+        assert por_cli_2["cli-1"]["credito_centavos"] == 0
+        assert por_cli_2["cli-1"]["total_pagamentos_centavos"] == 25000
+
+        # 3) Pagamento acima da dívida de cli-2 (14000 sobre 10000 -> zera dívida e gera crédito 4000)
+        r_credito = client.post(
+            "/api/v1/pagamentos",
+            headers=headers,
+            json={
+                "parceiro_id": "cli-2",
+                "valor_centavos": 14000,
+                "origem": "manual",
+            },
+        )
+        assert r_credito.status_code == 201
+        b3 = r_credito.json()
+        assert b3["fiado"]["total_em_aberto_centavos"] == 0
+        por_cli_3 = {c["parceiro_id"]: c for c in b3["fiado"]["clientes"]}
+        assert por_cli_3["cli-2"]["saldo_devedor_centavos"] == 0
+        assert por_cli_3["cli-2"]["credito_centavos"] == 4000
+        # Ordenação: saldo_devedor desc (0 == 0), credito desc (cli-2: 4000 > cli-1: 0)
+        assert [c["parceiro_id"] for c in b3["fiado"]["clientes"]] == ["cli-2", "cli-1"]
+
+        # 4) Pagamento para parceiro sem vendas -> venda_id == "" e gera crédito integral
+        r_sem_venda = client.post(
+            "/api/v1/pagamentos",
+            headers=headers,
+            json={"parceiro_id": "cli-sem-venda", "valor_centavos": 2500},
+        )
+        assert r_sem_venda.status_code == 201
+        b4 = r_sem_venda.json()
+        assert b4["pagamento"]["venda_id"] == ""
+        por_cli_4 = {c["parceiro_id"]: c for c in b4["fiado"]["clientes"]}
+        assert por_cli_4["cli-sem-venda"]["credito_centavos"] == 2500
+        assert por_cli_4["cli-sem-venda"]["saldo_devedor_centavos"] == 0
+
+        # GET /api/v1/fiado reflete o mesmo estado atualizado
+        r_get = client.get("/api/v1/fiado", headers=headers)
+        assert r_get.status_code == 200
+        assert r_get.json() == b4["fiado"]
+
+
+def test_post_pagamentos_validacao_422_e_404_parceiro() -> None:
+    client, repo = _make_client()
+    headers = {"Authorization": "Bearer app-secret"}
+    owner = "5511999999999"
+    outro_owner = "5511888888888"
+
+    repo.seed(
+        "parceiro",
+        "cli-ok",
+        {"owner_id": owner, "tipo": "cliente", "nome": "Cliente OK"},
+    )
+    repo.seed(
+        "parceiro",
+        "cli-outro",
+        {"owner_id": outro_owner, "tipo": "cliente", "nome": "Cliente Outro"},
+    )
+
+    with client:
+        # Sem auth -> 401
+        r_401 = client.post(
+            "/api/v1/pagamentos",
+            json={"parceiro_id": "cli-ok", "valor_centavos": 1000},
+        )
+        assert r_401.status_code == 401
+
+        # valor_centavos <= 0, float, bool, parceiro_id vazio, data inválida -> 422
+        for bad in (
+            {"parceiro_id": "cli-ok", "valor_centavos": 0},
+            {"parceiro_id": "cli-ok", "valor_centavos": -500},
+            {"parceiro_id": "cli-ok", "valor_centavos": 10.5},
+            {"parceiro_id": "cli-ok", "valor_centavos": 100.0},
+            {"parceiro_id": "cli-ok", "valor_centavos": True},
+            {"parceiro_id": "   ", "valor_centavos": 1000},
+            {"parceiro_id": "cli-ok", "valor_centavos": 1000, "data": "06/12/2026"},
+        ):
+            r_bad = client.post("/api/v1/pagamentos", headers=headers, json=bad)
+            assert r_bad.status_code == 422
+
+        # origem inválida -> 422 origem_invalida
+        r_origem = client.post(
+            "/api/v1/pagamentos",
+            headers=headers,
+            json={
+                "parceiro_id": "cli-ok",
+                "valor_centavos": 1000,
+                "origem": "cartao",
+            },
+        )
+        assert r_origem.status_code == 422
+        assert r_origem.json() == {"ok": False, "error": "origem_invalida"}
+
+        # parceiro inexistente -> 404 parceiro_not_found
+        r_missing = client.post(
+            "/api/v1/pagamentos",
+            headers=headers,
+            json={"parceiro_id": "cli-inexistente", "valor_centavos": 1000},
+        )
+        assert r_missing.status_code == 404
+        assert r_missing.json() == {"ok": False, "error": "parceiro_not_found"}
+
+        # parceiro de outro owner -> 404 parceiro_not_found
+        r_outro = client.post(
+            "/api/v1/pagamentos",
+            headers=headers,
+            json={"parceiro_id": "cli-outro", "valor_centavos": 1000},
+        )
+        assert r_outro.status_code == 404
+        assert r_outro.json() == {"ok": False, "error": "parceiro_not_found"}
