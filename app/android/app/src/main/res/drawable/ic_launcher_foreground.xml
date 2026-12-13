@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="26"
+        android:translateY="26"
+        android:scaleX="1.0769"
+        android:scaleY="1.0769">
+        <!-- Caixa de feira (contorno) -->
+        <path
+            android:pathData="M7,18.5 L26,9 L45,18.5 L45,40.5 L26,47 L7,40.5 Z"
+            android:strokeColor="#FFFBF2"
+            android:strokeWidth="2.7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Dobras internas da caixa -->
+        <path
+            android:pathData="M7,18.5 L26,26 L45,18.5 M26,26 L26,47 M15,14.5 L34,22"
+            android:strokeColor="#FFFBF2"
+            android:strokeWidth="2.7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Halo verde-floresta atrás da seta para contraste -->
+        <path
+            android:pathData="M16,34 L34,34 M29,29 L34,34 L29,39"
+            android:strokeColor="#0F3D2E"
+            android:strokeWidth="6.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Seta de carga saindo -->
+        <path
+            android:pathData="M16,34 L34,34 M29,29 L34,34 L29,39"
+            android:strokeColor="#FFFBF2"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
