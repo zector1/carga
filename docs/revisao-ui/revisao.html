@@ -1,0 +1,62 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Revisão da interface – Carga</title>
+<style>
+@page{size:A4;margin:16mm}
+body{font-family:Helvetica,Arial,sans-serif;color:#1a2b22;font-size:11pt;line-height:1.45}
+h1{color:#124030;margin-bottom:2px}h2{color:#124030;border-bottom:2px solid #cfe3d8;padding-bottom:3px;margin-top:22px;page-break-after:avoid}
+.sub{color:#667;margin-top:0}li{margin-bottom:4px}
+.shots{display:flex;gap:8px}.shots figure{margin:0;flex:1;text-align:center;font-size:8.5pt;color:#556}.shots img{width:100%;border:1px solid #ccd}
+.nota{background:#eaf3ee;border-left:5px solid #124030;padding:8px 12px;margin:10px 0}
+</style>
+<h1>Revisão da interface do app Carga</h1>
+<p class="sub">Versão testada em Android real · 13/12/2026</p>
+<div class="shots">
+<figure><img src="viagem.jpg">Viagem</figure><figure><img src="radar.jpg">Radar</figure>
+<figure><img src="historico.jpg">Histórico</figure><figure><img src="fiado.jpg">Fiado</figure></div>
+<div class="nota"><b>Nota: 7/10.</b> A estrutura melhorou (estoque em destaque, Compras e Vendas separadas, Histórico com abas), mas os números ainda não contam uma história simples e pequenos bugs minam a confiança em um app que lida com dinheiro.</div>
+
+<h2>1. Bugs e dados (corrigir primeiro)</h2><ul>
+<li><b>Radar:</b> o teto de compra (R$ 27) contradiz o preço pago (R$ 30). O app deveria dizer "você está pagando R$ 3,00 acima do teto".</li>
+<li><b>Radar:</b> falta explicar a perda: "100 un. − 6 perdas = 94 vendáveis".</li>
+<li><b>Radar:</b> os campos ocupam a primeira tela e o resultado fica abaixo da dobra.</li>
+<li><b>Faixa por cenário de perda:</b> valores negativos sem o rótulo "lucro" parecem custos.</li>
+<li><b>Histórico:</b> "1 viagem · −R$ 15.950" não diz o que o número significa. Em viagem aberta deveria ser "investido".</li>
+<li><b>Lucro negativo / "Prejuízo"</b> em viagem aberta ou antes da primeira venda assusta sem motivo.</li>
+<li><b>Barra de progresso</b> aparece quase cheia com só 20 de 8010 vendidos. Está errada ou sem legenda.</li>
+<li><b>Unidade fixa "un.":</b> na CEASA se conta por caixa, saco ou dúzia. Permitir unidade por produto.</li></ul>
+
+<h2>2. Estado offline e erros</h2><ul>
+<li>A faixa "Não foi possível conectar" e o selo "Offline" repetem a mesma informação.</li>
+<li>A faixa some ao rolar, e o usuário não sabe que vê dados em cache. Falta "Atualizado há X min" fixo.</li>
+<li>Na CEASA o sinal é ruim: operar offline deve ser o estado normal, não um alerta laranja.</li></ul>
+
+<h2>3. Design</h2><ul>
+<li>Visual genérico (cards verde-pálido arredondados). Falta identidade própria.</li>
+<li>Pouco contraste nos textos secundários, ilegíveis ao ar livre.</li>
+<li>Laranja usado para "Offline", "Fiado" e "Em aberto" ao mesmo tempo, com significados diferentes.</li>
+<li>Escala tipográfica fraca: tamanhos parecidos demais.</li>
+<li>Cards dentro de cards dentro de cards. Menos bordas e mais espaço.</li>
+<li>Ícones genéricos (engrenagem sem rótulo, carrinho para compras).</li></ul>
+
+<h2>4. Intuitividade e fluxo</h2><ul>
+<li>Não explica que os lançamentos vêm do WhatsApp. Adicionar estado vazio com exemplo: "vendi 20 abacaxi a 3,50 pro mireu".</li>
+<li>Nomes de clientes sem padronização ("mireu"). Permitir editar e mesclar parceiros.</li>
+<li><b>Fiado sem ação:</b> falta "Registrar pagamento" e "Cobrar por WhatsApp".</li>
+<li>Fiado: trocar "Total vendido / pago / saldo" por "Deve R$ 70,00 desde 13/12", ordenável por antiguidade.</li>
+<li>Histórico: filtros ocupam espaço sem utilidade com uma única viagem; selo "Aberta" repete o filtro.</li>
+<li>O lucro (objetivo da viagem) está escondido em "Mais detalhes". Trazer para a tela principal.</li>
+<li>"Fechar compra" e "Salvar padrão do Radar" não explicam o que fazem e não pedem confirmação.</li>
+<li>Engrenagem sem rótulo; se for só configuração técnica, esconder do usuário comum.</li></ul>
+
+<h2>5. Escopo e escolhas de produto</h2><ul>
+<li>O app mistura painel, calculadora e histórico. O uso diário é "estoque e vendas" e "quem me deve". Priorizar isso na ordem das abas e no destaque; o Radar é ocasional.</li>
+<li>Sem alertas: fiado antigo, estoque baixo, preço de venda abaixo do ponto de equilíbrio.</li>
+<li>Produto fixo por viagem: não comporta várias mercadorias na mesma ida à CEASA.</li>
+<li>Dashboard com gráficos e comparação entre viagens pode esperar mais dados.</li>
+<li>Acessibilidade: fontes pequenas, alvos de toque pequenos nos filtros, texto grande não verificado.</li></ul>
+
+<h2>Ordem sugerida</h2><ol>
+<li>Corrigir barra de progresso, rótulos do Radar e do Histórico e o tratamento de lucro em viagem aberta.</li>
+<li>Estado vazio explicando o WhatsApp e "Registrar pagamento" no Fiado.</li>
+<li>Revisão de contraste, cor e tipografia (identidade visual).</li>
+<li>Unidade por produto e lucro na tela principal.</li></ol>
+</html>
