@@ -5,6 +5,7 @@ import 'package:carga_app/data/api_models.dart';
 import 'package:carga_app/state/carga_store.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'carga_icons.dart';
 import 'theme.dart';
 
 /// Abre a folha modal de configuração da API e sincronização inicial.
@@ -118,6 +119,8 @@ class _ConfigSheetState extends State<ConfigSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = CargaColors.of(context);
+    final t = CargaTextStyles.of(context);
     final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
     final viewPadding = MediaQuery.viewPaddingOf(context).bottom;
     final busy = _testingConnection || _savingAndSyncing;
@@ -138,23 +141,60 @@ class _ConfigSheetState extends State<ConfigSheet> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Configurações do servidor',
-                      style: CargaTextStyles.pageTitle,
+                      style: t.pageTitle,
                     ),
                   ),
                   IconButton(
                     onPressed: busy ? null : () => Navigator.of(context).pop(),
                     tooltip: 'Fechar configurações',
-                    icon: const Icon(Icons.close),
+                    icon: CargaIcon(
+                      name: CargaIconName.close,
+                      size: 20,
+                      color: c.ink,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Informe o endereço da API e o token para sincronizar viagens, histórico e fiado.',
-                style: CargaTextStyles.bodyMuted,
+                style: t.bodyMuted,
+              ),
+              const SizedBox(height: 16),
+              Text('APARÊNCIA', style: t.eyebrow),
+              const SizedBox(height: 8),
+              ListenableBuilder(
+                listenable: widget.store,
+                builder: (context, _) {
+                  final mode = widget.store.themeMode;
+                  return Row(
+                    children: [
+                      _ThemeModeOption(
+                        key: const Key('config_theme_system'),
+                        label: 'Sistema',
+                        selected: mode == ThemeMode.system,
+                        onTap: () => widget.store.setThemeMode(ThemeMode.system),
+                      ),
+                      const SizedBox(width: 8),
+                      _ThemeModeOption(
+                        key: const Key('config_theme_light'),
+                        label: 'Claro',
+                        selected: mode == ThemeMode.light,
+                        onTap: () => widget.store.setThemeMode(ThemeMode.light),
+                      ),
+                      const SizedBox(width: 8),
+                      _ThemeModeOption(
+                        key: const Key('config_theme_dark'),
+                        label: 'Escuro',
+                        selected: mode == ThemeMode.dark,
+                        onTap: () => widget.store.setThemeMode(ThemeMode.dark),
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -199,7 +239,7 @@ class _ConfigSheetState extends State<ConfigSheet> {
                       _obscureToken
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: CargaColors.inkMuted,
+                      color: c.inkMuted,
                     ),
                   ),
                 ),
@@ -216,7 +256,7 @@ class _ConfigSheetState extends State<ConfigSheet> {
                 controller: _ownerController,
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.done,
-                style: CargaTextStyles.tabular(CargaTextStyles.body),
+                style: CargaTextStyles.tabular(t.body),
                 decoration: const InputDecoration(
                   labelText: 'Telefone do dono (opcional)',
                   hintText: '5511999990000',
@@ -228,23 +268,18 @@ class _ConfigSheetState extends State<ConfigSheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _statusIsSuccess
-                        ? CargaColors.positiveBg
-                        : CargaColors.dangerBg,
-                    borderRadius: BorderRadius.circular(10),
+                    color: _statusIsSuccess ? c.positiveBg : c.dangerBg,
+                    borderRadius: BorderRadius.circular(CargaRadii.sm),
                     border: Border.all(
-                      color: _statusIsSuccess
-                          ? CargaColors.positiveBorder
-                          : CargaColors.dangerBorder,
+                      color:
+                          _statusIsSuccess ? c.positiveBorder : c.dangerBorder,
                     ),
                   ),
                   child: Text(
                     _statusMessage!,
-                    style: CargaTextStyles.body.copyWith(
+                    style: t.body.copyWith(
                       fontSize: 13,
-                      color: _statusIsSuccess
-                          ? CargaColors.positive
-                          : CargaColors.danger,
+                      color: _statusIsSuccess ? c.positive : c.danger,
                     ),
                   ),
                 ),
@@ -256,12 +291,12 @@ class _ConfigSheetState extends State<ConfigSheet> {
                   key: const Key('config_test_button'),
                   onPressed: busy ? null : _testarConexao,
                   child: _testingConnection
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: CargaColors.primary,
+                            color: c.primary,
                           ),
                         )
                       : const Text('Testar conexão'),
@@ -274,18 +309,66 @@ class _ConfigSheetState extends State<ConfigSheet> {
                   key: const Key('config_save_sync_button'),
                   onPressed: busy ? null : _salvarESincronizar,
                   child: _savingAndSyncing
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: c.onAccent,
                           ),
                         )
                       : const Text('Salvar e sincronizar'),
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeModeOption extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemeModeOption({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CargaColors.of(context);
+    return Expanded(
+      child: Material(
+        color: selected ? c.ink : c.paper,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CargaRadii.sm),
+          side: BorderSide(
+            color: selected ? c.ink : c.inputBorder,
+            width: 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 42),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: CargaTextStyles.fontText,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? c.paper : c.ink,
+                ),
+              ),
+            ),
           ),
         ),
       ),

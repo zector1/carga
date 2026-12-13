@@ -1,37 +1,336 @@
-/// Tokens visuais e tema claro (branco e verde escuro) do Carga App.
+/// Tokens visuais e temas claro/escuro ("Papel de Feira + CEASA de Madrugada") do Carga App.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Paleta oficial do Carga App em modo claro.
-abstract final class CargaColors {
-  static const Color background = Color(0xFFFFFFFF);
-  static const Color surfaceSubtle = Color(0xFFF5F7F5);
-  static const Color surfaceSoft = Color(0xFFECF2EE);
+/// Paleta dinâmica do Carga App para suporte nativo a modo claro e noturno.
+@immutable
+class CargaPalette extends ThemeExtension<CargaPalette> {
+  final Color ground;
+  final Color paper;
+  final Color surfaceSubtle;
+  final Color surfaceSoft;
+  final Color primary;
+  final Color ink;
+  final Color secondary;
+  final Color accent;
+  final Color onAccent;
+  final Color accentSoft;
+  final Color inkMuted;
+  final Color border;
+  final Color borderSoft;
+  final Color inputBorder;
+  final Color positive;
+  final Color positiveBg;
+  final Color positiveBorder;
+  final Color warning;
+  final Color fiadoBar;
+  final Color warningBg;
+  final Color warningBorder;
+  final Color neutral;
+  final Color neutralDark;
+  final Color neutralBg;
+  final Color danger;
+  final Color dangerBg;
+  final Color dangerBorder;
+  final Color hairlineInk;
+  final Color barBorder;
 
-  static const Color primary = Color(0xFF0F3D2E);
-  static const Color secondary = Color(0xFF196146);
-  static const Color accentSoft = Color(0xFFE8F2EC);
+  const CargaPalette({
+    required this.ground,
+    required this.paper,
+    required this.surfaceSubtle,
+    required this.surfaceSoft,
+    required this.primary,
+    required this.ink,
+    required this.secondary,
+    required this.accent,
+    required this.onAccent,
+    required this.accentSoft,
+    required this.inkMuted,
+    required this.border,
+    required this.borderSoft,
+    required this.inputBorder,
+    required this.positive,
+    required this.positiveBg,
+    required this.positiveBorder,
+    required this.warning,
+    required this.fiadoBar,
+    required this.warningBg,
+    required this.warningBorder,
+    required this.neutral,
+    required this.neutralDark,
+    required this.neutralBg,
+    required this.danger,
+    required this.dangerBg,
+    required this.dangerBorder,
+    required this.hairlineInk,
+    required this.barBorder,
+  });
 
-  static const Color ink = Color(0xFF0E1A15);
-  static const Color inkMuted = Color(0xFF4E6158);
-  static const Color border = Color(0xFFDCE5DF);
+  Color get background => ground;
 
-  static const Color positive = Color(0xFF14532D);
-  static const Color positiveBg = Color(0xFFE8F2EC);
-  static const Color positiveBorder = Color(0xFFC5DDD0);
+  static const CargaPalette light = CargaPalette(
+    ground: CargaColors.ground,
+    paper: CargaColors.paper,
+    surfaceSubtle: CargaColors.surfaceSubtle,
+    surfaceSoft: CargaColors.surfaceSoft,
+    primary: CargaColors.primary,
+    ink: CargaColors.ink,
+    secondary: CargaColors.secondary,
+    accent: CargaColors.accent,
+    onAccent: CargaColors.onAccent,
+    accentSoft: CargaColors.accentSoft,
+    inkMuted: CargaColors.inkMuted,
+    border: CargaColors.border,
+    borderSoft: CargaColors.borderSoft,
+    inputBorder: CargaColors.inputBorder,
+    positive: CargaColors.positive,
+    positiveBg: CargaColors.positiveBg,
+    positiveBorder: CargaColors.positiveBorder,
+    warning: CargaColors.warning,
+    fiadoBar: CargaColors.fiadoBar,
+    warningBg: CargaColors.warningBg,
+    warningBorder: CargaColors.warningBorder,
+    neutral: CargaColors.neutral,
+    neutralDark: CargaColors.neutralDark,
+    neutralBg: CargaColors.neutralBg,
+    danger: CargaColors.danger,
+    dangerBg: CargaColors.dangerBg,
+    dangerBorder: CargaColors.dangerBorder,
+    hairlineInk: Color(0x380F3D2E),
+    barBorder: Color(0x400F3D2E),
+  );
 
-  static const Color warning = Color(0xFF9A5B13);
-  static const Color warningBg = Color(0xFFFEF6EA);
-  static const Color warningBorder = Color(0xFFEBD4B3);
+  static const CargaPalette dark = CargaPalette(
+    ground: Color(0xFF0B1A14),
+    paper: Color(0xFF12271F),
+    surfaceSubtle: Color(0xFF173127),
+    surfaceSoft: Color(0xFF152D24),
+    primary: Color(0xFFF4EFE4),
+    ink: Color(0xFFF4EFE4),
+    secondary: Color(0xFF6EE7B7),
+    accent: Color(0xFFF28C28),
+    onAccent: Color(0xFF192F27),
+    accentSoft: Color(0xFF1B382D),
+    inkMuted: Color(0xFFA8BCB2),
+    border: Color(0xFF27473B),
+    borderSoft: Color(0xFF203B31),
+    inputBorder: Color(0xFF335C4D),
+    positive: Color(0xFF4ADE80),
+    positiveBg: Color(0xFF133325),
+    positiveBorder: Color(0xFF245B41),
+    warning: Color(0xFFFBBF24),
+    fiadoBar: Color(0xFFF59E0B),
+    warningBg: Color(0xFF2C2210),
+    warningBorder: Color(0xFF6B4E1B),
+    neutral: Color(0xFF9CA3AF),
+    neutralDark: Color(0xFFD1D5DB),
+    neutralBg: Color(0x269CA3AF),
+    danger: Color(0xFFF87171),
+    dangerBg: Color(0xFF331717),
+    dangerBorder: Color(0xFF722B2B),
+    hairlineInk: Color(0x47A8BCB2),
+    barBorder: Color(0x52A8BCB2),
+  );
 
-  static const Color danger = Color(0xFFB42318);
-  static const Color dangerBg = Color(0xFFFDF2F2);
-  static const Color dangerBorder = Color(0xFFF3CBC7);
+  @override
+  CargaPalette copyWith({
+    Color? ground,
+    Color? paper,
+    Color? surfaceSubtle,
+    Color? surfaceSoft,
+    Color? primary,
+    Color? ink,
+    Color? secondary,
+    Color? accent,
+    Color? onAccent,
+    Color? accentSoft,
+    Color? inkMuted,
+    Color? border,
+    Color? borderSoft,
+    Color? inputBorder,
+    Color? positive,
+    Color? positiveBg,
+    Color? positiveBorder,
+    Color? warning,
+    Color? fiadoBar,
+    Color? warningBg,
+    Color? warningBorder,
+    Color? neutral,
+    Color? neutralDark,
+    Color? neutralBg,
+    Color? danger,
+    Color? dangerBg,
+    Color? dangerBorder,
+    Color? hairlineInk,
+    Color? barBorder,
+  }) {
+    return CargaPalette(
+      ground: ground ?? this.ground,
+      paper: paper ?? this.paper,
+      surfaceSubtle: surfaceSubtle ?? this.surfaceSubtle,
+      surfaceSoft: surfaceSoft ?? this.surfaceSoft,
+      primary: primary ?? this.primary,
+      ink: ink ?? this.ink,
+      secondary: secondary ?? this.secondary,
+      accent: accent ?? this.accent,
+      onAccent: onAccent ?? this.onAccent,
+      accentSoft: accentSoft ?? this.accentSoft,
+      inkMuted: inkMuted ?? this.inkMuted,
+      border: border ?? this.border,
+      borderSoft: borderSoft ?? this.borderSoft,
+      inputBorder: inputBorder ?? this.inputBorder,
+      positive: positive ?? this.positive,
+      positiveBg: positiveBg ?? this.positiveBg,
+      positiveBorder: positiveBorder ?? this.positiveBorder,
+      warning: warning ?? this.warning,
+      fiadoBar: fiadoBar ?? this.fiadoBar,
+      warningBg: warningBg ?? this.warningBg,
+      warningBorder: warningBorder ?? this.warningBorder,
+      neutral: neutral ?? this.neutral,
+      neutralDark: neutralDark ?? this.neutralDark,
+      neutralBg: neutralBg ?? this.neutralBg,
+      danger: danger ?? this.danger,
+      dangerBg: dangerBg ?? this.dangerBg,
+      dangerBorder: dangerBorder ?? this.dangerBorder,
+      hairlineInk: hairlineInk ?? this.hairlineInk,
+      barBorder: barBorder ?? this.barBorder,
+    );
+  }
+
+  @override
+  CargaPalette lerp(covariant ThemeExtension<CargaPalette>? other, double t) {
+    if (other is! CargaPalette) return this;
+    return CargaPalette(
+      ground: Color.lerp(ground, other.ground, t)!,
+      paper: Color.lerp(paper, other.paper, t)!,
+      surfaceSubtle: Color.lerp(surfaceSubtle, other.surfaceSubtle, t)!,
+      surfaceSoft: Color.lerp(surfaceSoft, other.surfaceSoft, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      secondary: Color.lerp(secondary, other.secondary, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
+      inkMuted: Color.lerp(inkMuted, other.inkMuted, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      borderSoft: Color.lerp(borderSoft, other.borderSoft, t)!,
+      inputBorder: Color.lerp(inputBorder, other.inputBorder, t)!,
+      positive: Color.lerp(positive, other.positive, t)!,
+      positiveBg: Color.lerp(positiveBg, other.positiveBg, t)!,
+      positiveBorder: Color.lerp(positiveBorder, other.positiveBorder, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      fiadoBar: Color.lerp(fiadoBar, other.fiadoBar, t)!,
+      warningBg: Color.lerp(warningBg, other.warningBg, t)!,
+      warningBorder: Color.lerp(warningBorder, other.warningBorder, t)!,
+      neutral: Color.lerp(neutral, other.neutral, t)!,
+      neutralDark: Color.lerp(neutralDark, other.neutralDark, t)!,
+      neutralBg: Color.lerp(neutralBg, other.neutralBg, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      dangerBg: Color.lerp(dangerBg, other.dangerBg, t)!,
+      dangerBorder: Color.lerp(dangerBorder, other.dangerBorder, t)!,
+      hairlineInk: Color.lerp(hairlineInk, other.hairlineInk, t)!,
+      barBorder: Color.lerp(barBorder, other.barBorder, t)!,
+    );
+  }
 }
 
-/// Estilos tipográficos reutilizáveis com suporte a algarismos tabulares.
+/// Paleta oficial do Carga App em modo claro + resolvedor contextual [of].
+abstract final class CargaColors {
+  /// Resolve a paleta ativa (claro ou escuro) a partir do [BuildContext].
+  static CargaPalette of(BuildContext context) =>
+      Theme.of(context).extension<CargaPalette>() ?? CargaPalette.light;
+
+  /// Fundo quente de papel kraft/feira (`color/ground`).
+  static const Color ground = Color(0xFFF6F1E7);
+
+  /// Alias de compatibilidade para o fundo principal das telas.
+  static const Color background = ground;
+
+  /// Superfície de papel para cartões, campos, barras e folhas (`color/paper`).
+  static const Color paper = Color(0xFFFFFBF2);
+
+  /// Superfícies sutis de contraste interno sobre o papel.
+  static const Color surfaceSubtle = Color(0xFFEEE8DC);
+  static const Color surfaceSoft = Color(0xFFF1ECE1);
+
+  /// Tinta principal verde-floresta (`color/ink`).
+  static const Color primary = Color(0xFF0F3D2E);
+  static const Color ink = Color(0xFF0F3D2E);
+  static const Color secondary = Color(0xFF196146);
+
+  /// Cor de destaque laranja-abacaxi (`color/accent`) usada em ação primária e progresso.
+  static const Color accent = Color(0xFFF28C28);
+  static const Color onAccent = Color(0xFF192F27);
+  static const Color accentSoft = Color(0xFFECE6D9);
+
+  /// Texto secundário e divisórias (`color/text-muted` / `--line`).
+  static const Color inkMuted = Color(0xFF4E6158);
+  static const Color border = Color(0xFFC9C2B5);
+  static const Color borderSoft = Color(0xFFD7D0C4);
+  static const Color inputBorder = Color(0xFFADA597);
+
+  /// Status semânticos sem repetição:
+  /// Verde = pago / recebido / lucro (`color/status-paid`).
+  static const Color positive = Color(0xFF14532D);
+  static const Color positiveBg = Color(0xFFEAF2EC);
+  static const Color positiveBorder = Color(0xFFB7D2C0);
+
+  /// Âmbar = fiado / a receber (`color/status-fiado`).
+  static const Color warning = Color(0xFF916014);
+  static const Color fiadoBar = Color(0xFFB7791F);
+  static const Color warningBg = Color(0xFFFCF3E3);
+  static const Color warningBorder = Color(0xFFD9B67A);
+
+  /// Neutro = investido / viagem aberta sem vendas / offline discreto (`color/status-neutral`).
+  static const Color neutral = Color(0xFF6B7280);
+  static const Color neutralDark = Color(0xFF59616D);
+  static const Color neutralBg = Color(0x146B7280);
+
+  /// Vermelho = apenas prejuízo real (`color/status-loss`).
+  static const Color danger = Color(0xFFB42318);
+  static const Color dangerBg = Color(0xFFFCECEB);
+  static const Color dangerBorder = Color(0xFFE7B8B4);
+}
+
+/// Raios retos inspirados em etiquetas e notas de balcão.
+abstract final class CargaRadii {
+  static const double sm = 4.0;
+  static const double md = 6.0;
+}
+
+/// Conjunto tipográfico resolvido para o tema ativo (claro ou escuro).
+@immutable
+class CargaResolvedTextStyles {
+  final CargaPalette palette;
+
+  const CargaResolvedTextStyles(this.palette);
+
+  TextStyle get eyebrow => CargaTextStyles.eyebrow.copyWith(color: palette.inkMuted);
+  TextStyle get pageTitle => CargaTextStyles.pageTitle.copyWith(color: palette.ink);
+  TextStyle get sectionTitle =>
+      CargaTextStyles.sectionTitle.copyWith(color: palette.ink);
+  TextStyle get cardTitle => CargaTextStyles.cardTitle.copyWith(color: palette.ink);
+  TextStyle get body => CargaTextStyles.body.copyWith(color: palette.ink);
+  TextStyle get bodyMuted =>
+      CargaTextStyles.bodyMuted.copyWith(color: palette.inkMuted);
+  TextStyle get label => CargaTextStyles.label.copyWith(color: palette.inkMuted);
+  TextStyle get metricHero => CargaTextStyles.metricHero.copyWith(color: palette.ink);
+  TextStyle get metricMedium =>
+      CargaTextStyles.metricMedium.copyWith(color: palette.ink);
+  TextStyle get metricSmall =>
+      CargaTextStyles.metricSmall.copyWith(color: palette.ink);
+}
+
+/// Estilos tipográficos oficiais (`BarlowCondensed` para números/títulos, `Inter` para texto).
 abstract final class CargaTextStyles {
+  static const String fontNumber = 'BarlowCondensed';
+  static const String fontText = 'Inter';
+
+  static CargaResolvedTextStyles of(BuildContext context) =>
+      CargaResolvedTextStyles(CargaColors.of(context));
+
   static const List<FontFeature> tabularFeatures = [
     FontFeature.tabularFigures(),
   ];
@@ -39,30 +338,43 @@ abstract final class CargaTextStyles {
   static TextStyle tabular(TextStyle base) =>
       base.copyWith(fontFeatures: tabularFeatures);
 
-  static const TextStyle pageTitle = TextStyle(
-    fontSize: 20,
-    fontWeight: FontWeight.w700,
-    color: CargaColors.ink,
-    letterSpacing: -0.3,
+  static const TextStyle eyebrow = TextStyle(
+    fontFamily: fontText,
+    fontSize: 11,
+    fontWeight: FontWeight.w800,
+    color: CargaColors.inkMuted,
+    letterSpacing: 1.2,
     height: 1.2,
   );
 
+  static const TextStyle pageTitle = TextStyle(
+    fontFamily: fontNumber,
+    fontSize: 30,
+    fontWeight: FontWeight.w800,
+    color: CargaColors.ink,
+    letterSpacing: -0.3,
+    height: 1.05,
+  );
+
   static const TextStyle sectionTitle = TextStyle(
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
+    fontFamily: fontNumber,
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
     color: CargaColors.ink,
     letterSpacing: -0.2,
-    height: 1.3,
+    height: 1.2,
   );
 
   static const TextStyle cardTitle = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w600,
+    fontFamily: fontText,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
     color: CargaColors.ink,
     height: 1.3,
   );
 
   static const TextStyle body = TextStyle(
+    fontFamily: fontText,
     fontSize: 14,
     fontWeight: FontWeight.w400,
     color: CargaColors.ink,
@@ -70,6 +382,7 @@ abstract final class CargaTextStyles {
   );
 
   static const TextStyle bodyMuted = TextStyle(
+    fontFamily: fontText,
     fontSize: 13,
     fontWeight: FontWeight.w400,
     color: CargaColors.inkMuted,
@@ -77,240 +390,247 @@ abstract final class CargaTextStyles {
   );
 
   static const TextStyle label = TextStyle(
+    fontFamily: fontText,
     fontSize: 12,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     color: CargaColors.inkMuted,
     height: 1.3,
   );
 
   static const TextStyle metricHero = TextStyle(
-    fontSize: 26,
-    fontWeight: FontWeight.w700,
+    fontFamily: fontNumber,
+    fontSize: 36,
+    fontWeight: FontWeight.w800,
     color: CargaColors.ink,
     letterSpacing: -0.5,
-    height: 1.15,
+    height: 1.05,
     fontFeatures: tabularFeatures,
   );
 
   static const TextStyle metricMedium = TextStyle(
-    fontSize: 18,
-    fontWeight: FontWeight.w700,
+    fontFamily: fontNumber,
+    fontSize: 24,
+    fontWeight: FontWeight.w800,
     color: CargaColors.ink,
-    letterSpacing: -0.3,
-    height: 1.2,
+    letterSpacing: -0.2,
+    height: 1.1,
     fontFeatures: tabularFeatures,
   );
 
   static const TextStyle metricSmall = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
+    fontFamily: fontNumber,
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
     color: CargaColors.ink,
-    height: 1.25,
+    height: 1.15,
     fontFeatures: tabularFeatures,
   );
 }
 
-/// Constrói o [ThemeData] claro do Carga App sem sombras difusas ou tons roxos.
-ThemeData buildCargaTheme() {
-  const colorScheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: CargaColors.primary,
-    onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: CargaColors.accentSoft,
-    onPrimaryContainer: CargaColors.primary,
-    secondary: CargaColors.secondary,
-    onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: CargaColors.surfaceSoft,
-    onSecondaryContainer: CargaColors.ink,
-    tertiary: CargaColors.secondary,
-    onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: CargaColors.surfaceSoft,
-    onTertiaryContainer: CargaColors.ink,
-    error: CargaColors.danger,
-    onError: Color(0xFFFFFFFF),
-    errorContainer: CargaColors.dangerBg,
-    onErrorContainer: CargaColors.danger,
-    surface: CargaColors.background,
-    onSurface: CargaColors.ink,
-    surfaceContainerHighest: CargaColors.surfaceSoft,
-    surfaceContainerHigh: CargaColors.surfaceSubtle,
-    surfaceContainerLow: CargaColors.surfaceSubtle,
-    surfaceContainerLowest: CargaColors.background,
-    onSurfaceVariant: CargaColors.inkMuted,
-    outline: CargaColors.border,
-    outlineVariant: CargaColors.border,
+ThemeData _buildThemeFromPalette({
+  required Brightness brightness,
+  required CargaPalette palette,
+}) {
+  final colorScheme = ColorScheme(
+    brightness: brightness,
+    primary: palette.primary,
+    onPrimary: palette.paper,
+    primaryContainer: palette.accentSoft,
+    onPrimaryContainer: palette.primary,
+    secondary: palette.accent,
+    onSecondary: palette.onAccent,
+    secondaryContainer: palette.surfaceSoft,
+    onSecondaryContainer: palette.ink,
+    tertiary: palette.secondary,
+    onTertiary: palette.paper,
+    tertiaryContainer: palette.surfaceSoft,
+    onTertiaryContainer: palette.ink,
+    error: palette.danger,
+    onError: palette.paper,
+    errorContainer: palette.dangerBg,
+    onErrorContainer: palette.danger,
+    surface: palette.paper,
+    onSurface: palette.ink,
+    surfaceContainerHighest: palette.surfaceSoft,
+    surfaceContainerHigh: palette.surfaceSubtle,
+    surfaceContainerLow: palette.ground,
+    surfaceContainerLowest: palette.paper,
+    onSurfaceVariant: palette.inkMuted,
+    outline: palette.border,
+    outlineVariant: palette.borderSoft,
     shadow: Colors.transparent,
-    scrim: Color(0x660E1A15),
-    inverseSurface: CargaColors.primary,
-    onInverseSurface: Color(0xFFFFFFFF),
-    inversePrimary: CargaColors.accentSoft,
+    scrim: const Color(0x8806100C),
+    inverseSurface: palette.ink,
+    onInverseSurface: palette.paper,
+    inversePrimary: palette.accent,
   );
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
+    fontFamily: CargaTextStyles.fontText,
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: CargaColors.background,
-    canvasColor: CargaColors.background,
-    dividerColor: CargaColors.border,
-    dividerTheme: const DividerThemeData(
-      color: CargaColors.border,
+    extensions: [palette],
+    scaffoldBackgroundColor: palette.ground,
+    canvasColor: palette.ground,
+    dividerColor: palette.border,
+    dividerTheme: DividerThemeData(
+      color: palette.border,
       thickness: 1,
       space: 1,
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: CargaColors.background,
-      foregroundColor: CargaColors.ink,
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.paper,
+      foregroundColor: palette.ink,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
+      toolbarHeight: 62,
       centerTitle: false,
-      titleTextStyle: CargaTextStyles.pageTitle,
+      titleTextStyle: CargaTextStyles.pageTitle.copyWith(color: palette.ink),
       shape: Border(
-        bottom: BorderSide(color: CargaColors.border, width: 1),
+        bottom: BorderSide(color: palette.hairlineInk, width: 1),
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      height: 68,
-      backgroundColor: CargaColors.background,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      indicatorColor: CargaColors.accentSoft,
-      iconTheme: WidgetStateProperty.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return IconThemeData(
-          size: 22,
-          color: selected ? CargaColors.primary : CargaColors.inkMuted,
-        );
-      }),
-      labelTextStyle: WidgetStateProperty.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return TextStyle(
-          fontSize: 12,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          color: selected ? CargaColors.primary : CargaColors.inkMuted,
-        );
-      }),
-    ),
     cardTheme: CardThemeData(
-      color: CargaColors.background,
+      color: palette.paper,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: CargaColors.border, width: 1),
+        borderRadius: BorderRadius.circular(CargaRadii.sm),
+        side: BorderSide(color: palette.borderSoft, width: 1),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: CargaColors.primary,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: CargaColors.surfaceSoft,
-        disabledForegroundColor: CargaColors.inkMuted,
+        backgroundColor: palette.accent,
+        foregroundColor: palette.onAccent,
+        disabledBackgroundColor: palette.surfaceSubtle,
+        disabledForegroundColor: palette.inkMuted,
         elevation: 0,
-        minimumSize: const Size(48, 48),
+        minimumSize: const Size(48, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        side: BorderSide(color: palette.accent, width: 2),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(CargaRadii.sm),
         ),
         textStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontFamily: CargaTextStyles.fontText,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
         ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: CargaColors.primary,
-        backgroundColor: CargaColors.background,
+        foregroundColor: palette.ink,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        side: const BorderSide(color: CargaColors.border, width: 1),
+        side: BorderSide(color: palette.ink, width: 1.5),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(CargaRadii.sm),
         ),
         textStyle: const TextStyle(
+          fontFamily: CargaTextStyles.fontText,
           fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: CargaColors.secondary,
+        foregroundColor: palette.ink,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(CargaRadii.sm),
         ),
         textStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontFamily: CargaTextStyles.fontText,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
         ),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
         minimumSize: const Size(48, 48),
-        foregroundColor: CargaColors.ink,
+        foregroundColor: palette.ink,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: CargaColors.background,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      labelStyle: const TextStyle(
-        fontSize: 13,
-        color: CargaColors.inkMuted,
-        fontWeight: FontWeight.w500,
+      fillColor: palette.paper,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      labelStyle: TextStyle(
+        fontFamily: CargaTextStyles.fontText,
+        fontSize: 12,
+        color: palette.inkMuted,
+        fontWeight: FontWeight.w700,
       ),
-      hintStyle: const TextStyle(
-        fontSize: 14,
-        color: CargaColors.inkMuted,
+      hintStyle: TextStyle(
+        fontFamily: CargaTextStyles.fontText,
+        fontSize: 13,
+        color: palette.inkMuted,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CargaColors.border, width: 1),
+        borderRadius: BorderRadius.circular(CargaRadii.sm),
+        borderSide: BorderSide(color: palette.inputBorder, width: 1),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CargaColors.border, width: 1),
+        borderRadius: BorderRadius.circular(CargaRadii.sm),
+        borderSide: BorderSide(color: palette.inputBorder, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CargaColors.primary, width: 1.5),
+        borderRadius: BorderRadius.circular(CargaRadii.sm),
+        borderSide: BorderSide(color: palette.ink, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CargaColors.danger, width: 1),
+        borderRadius: BorderRadius.circular(CargaRadii.sm),
+        borderSide: BorderSide(color: palette.danger, width: 1.2),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CargaColors.danger, width: 1.5),
+        borderRadius: BorderRadius.circular(CargaRadii.sm),
+        borderSide: BorderSide(color: palette.danger, width: 1.6),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: CargaColors.background,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.ground,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        side: BorderSide(color: CargaColors.border, width: 1),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+        side: BorderSide(color: palette.ink, width: 1.5),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: CargaColors.primary,
-      contentTextStyle: const TextStyle(
-        color: Colors.white,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
+      backgroundColor: palette.ink,
+      contentTextStyle: TextStyle(
+        fontFamily: CargaTextStyles.fontText,
+        color: palette.paper,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
       ),
       behavior: SnackBarBehavior.floating,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(CargaRadii.sm),
       ),
     ),
   );
 }
+
+/// Constrói o [ThemeData] claro oficial do Carga App ("Papel de Feira + Tinta de Carimbo").
+ThemeData buildCargaTheme() => _buildThemeFromPalette(
+      brightness: Brightness.light,
+      palette: CargaPalette.light,
+    );
+
+/// Constrói o [ThemeData] noturno oficial do Carga App ("CEASA de Madrugada").
+ThemeData buildCargaDarkTheme() => _buildThemeFromPalette(
+      brightness: Brightness.dark,
+      palette: CargaPalette.dark,
+    );
