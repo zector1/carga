@@ -2150,3 +2150,93 @@ def test_bloco6_hoje_desfaz_numero_termo_guia_e_aguardando_seguro() -> None:
     assert repo.get_record("compra", "c-1")["status"] == CANCELADO
     assert repo.get_conversa(owner)["estado"] == ESTADO_AGUARDANDO
 
+
+def test_venda_sem_preco_pergunta_valores_e_confirma_em_seguida() -> None:
+    repo = InMemoryRepo()
+    evo = FakeEvolutionClient()
+    owner = "5511999999999"
+    repo.seed(
+        "viagem",
+        "viagem-1",
+        {
+            "owner_id": owner,
+            "data": "2026-12-13",
+            "origem": "CEASA",
+            "produto": "abacaxi",
+            "unidade": "un",
+            "status": VIAGEM_ABERTA,
+        },
+    )
+    repo.seed(
+        "parceiro",
+        "cli-ze",
+        {
+            "owner_id": owner,
+            "tipo": "cliente",
+            "nome": "ze da manga",
+            "nome_normalizado": "ze da manga",
+            "apelidos": [],
+        },
+    )
+    repo.seed(
+        "compra",
+        "c-1",
+        {
+            "owner_id": owner,
+            "viagem_id": "viagem-1",
+            "parceiro_id": "forn-1",
+            "quantidade": 500,
+            "preco_unit_centavos": 200,
+            "status": CONFIRMADO,
+            "$createdAt": "2026-12-13T08:00:00+00:00",
+        },
+    )
+
+    gemini = _make_gemini(
+        {
+            "tipo": "venda",
+            "itens": [
+                {
+                    "produto": "abacaxi",
+                    "quantidade": 300,
+                    "preco_unit_centavos": None,
+                    "valor_centavos": None,
+                }
+            ],
+            "parceiro_nome": "ze da manga",
+        }
+    )
+
+    r1 = processar_mensagem(
+        _msg_payload(
+            mensagem_id="V-INCOMP-1",
+            texto="vendi 300 abacaxis pro ze da manga",
+        ),
+        repo,
+        evo,
+        gemini,
+        now_iso="2026-12-13T10:00:00Z",
+    )
+    assert r1["action"] == "asked_values"
+    assert "preço" in r1["question"].lower()
+    assert "300 abacaxi" in r1["question"]
+    assert repo.get_conversa(owner)["estado"] == ESTADO_AGUARDANDO
+
+    r2 = processar_mensagem(
+        _msg_payload(mensagem_id="V-INCOMP-2", texto="3,50"),
+        repo,
+        evo,
+        gemini,
+        now_iso="2026-12-13T10:01:00Z",
+    )
+    assert r2["action"] == "confirmed_auto"
+    assert "300" in r2["message"]
+    assert "R$ 3,50" in r2["message"]
+    assert "R$ 1.050,00" in r2["message"]
+
+    vendas = list(repo.tables["venda"].values())
+    assert len(vendas) == 1
+    assert vendas[0]["quantidade"] == 300
+    assert vendas[0]["preco_unit_centavos"] == 350
+    assert vendas[0]["status"] == CONFIRMADO
+

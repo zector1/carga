@@ -101,6 +101,13 @@ void main() {
       expect(viagem.produto, 'Manga');
       expect(viagem.unidade, 'cx');
 
+      expect(normalizarUnidade('  cx  '), 'cx');
+      expect(normalizarUnidade('kg'), 'kg');
+      expect(normalizarUnidade('5kg'), '5kg');
+      expect(normalizarUnidade('8000'), isNull);
+      expect(normalizarUnidade('   '), isNull);
+      expect(normalizarUnidade(null), isNull);
+
       final parceiro = Parceiro(
         ownerId: 'o1',
         tipo: tipoCliente,

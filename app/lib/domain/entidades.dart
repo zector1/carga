@@ -649,3 +649,15 @@ class Produto {
   @override
   int get hashCode => Object.hash(ownerId, nome, unidade, id);
 }
+
+final RegExp _unidadeComLetraRegex = RegExp(r'[a-zA-ZÀ-ÿ]');
+
+/// Normaliza uma unidade de medida e descarta valores sem letras (ex.: '8000').
+String? normalizarUnidade(String? unidade) {
+  if (unidade == null) return null;
+  final limpa = unidade.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (limpa.isEmpty || !_unidadeComLetraRegex.hasMatch(limpa)) {
+    return null;
+  }
+  return limpa;
+}

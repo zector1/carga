@@ -292,3 +292,28 @@ def test_functions_common_lazy_imports_nao_carregam_deps_pesadas() -> None:
 
     with pytest.raises(AttributeError):
         getattr(__import__("functions.common", fromlist=["__name__"]), "SimboloInexistente")
+
+
+def test_parse_brl_para_centavos_e_extracao_incompleta() -> None:
+    from functions.common.money import parse_brl_para_centavos
+
+    assert parse_brl_para_centavos("3,50") == 350
+    assert parse_brl_para_centavos("R$ 1.050,00") == 105000
+    assert parse_brl_para_centavos("2") == 200
+    assert parse_brl_para_centavos("3.5") == 350
+    assert parse_brl_para_centavos("sem valor") is None
+
+    incompleta = validar_json_extracao(
+        json.dumps(
+            {
+                "tipo": "venda",
+                "itens": [{"produto": "abacaxi", "quantidade": 300, "preco_unit_centavos": None}],
+                "parceiro_nome": "ze da manga",
+            }
+        ),
+        allow_incomplete=True,
+    )
+    assert incompleta.tipo == "venda"
+    assert incompleta.parceiro_nome == "ze da manga"
+    assert incompleta.itens[0].quantidade == 300
+    assert incompleta.itens[0].preco_unit_centavos is None

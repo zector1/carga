@@ -11,6 +11,8 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
+from domain.entidades import normalizar_unidade
+
 TIPOS_LANCAMENTO = frozenset({"compra", "venda", "gasto", "perda", "pagamento"})
 TIPOS_COMANDO = frozenset(
     {
@@ -33,6 +35,9 @@ _SYSTEM_INSTRUCTION = (
     "Todas as quantidades devem ser números inteiros. "
     "Nunca faça totais nem cálculos financeiros; apenas extraia quantidade, preço unitário em centavos, "
     "valor em centavos, parceiro_nome, categoria, motivo, origem e unidade (ex.: cx, kg, sc). "
+    "Se faltar quantidade, preço unitário ou valor em uma compra, venda, gasto, perda ou pagamento "
+    "(ex.: 'vendi 300 abacaxis pro zé da manga'), mantenha o tipo correto e deixe o campo faltante "
+    "como null — NUNCA invente valores nem classifique como 'desconhecido'. "
     "Mensagens que NÃO são lançamentos financeiros (compra, venda, gasto, perda, pagamento) devem ser "
     "classificadas corretamente como um dos comandos abaixo — NUNCA invente compra, venda ou gasto: "
     "- 'abrir_viagem': iniciar/começar nova viagem (preencha 'origem' se citada, ex.: 'comecei viagem pra Petrolina' -> origem='Petrolina'); "
@@ -150,7 +155,11 @@ def _require_optional_int(
     return value
 
 
-def validar_json_extracao(raw: str | dict[str, Any]) -> ExtracaoResultado:
+def validar_json_extracao(
+    raw: str | dict[str, Any],
+    *,
+    allow_incomplete: bool = False,
+) -> ExtracaoResultado:
     """Valida JSON bruto do LLM rejeitando ``float``, ``bool`` e strings numéricas."""
     if isinstance(raw, str):
         try:
@@ -213,7 +222,7 @@ def validar_json_extracao(raw: str | dict[str, Any]) -> ExtracaoResultado:
         payload.get("valor_pago_centavos"), "valor_pago_centavos", allow_zero=True
     )
 
-    if tipo in TIPOS_LANCAMENTO:
+    if tipo in TIPOS_LANCAMENTO and not allow_incomplete:
         if tipo in {"compra", "venda"}:
             if not itens_validados:
                 raise ExtractionValidationError(f"'{tipo}' exige ao menos um item")
@@ -267,7 +276,7 @@ def validar_json_extracao(raw: str | dict[str, Any]) -> ExtracaoResultado:
         transcricao=transcricao,
         raw_json=payload,
         origem=origem,
-        unidade=unidade,
+        unidade=normalizar_unidade(unidade),
     )
 
 
@@ -307,12 +316,12 @@ class GeminiExtractor:
         )
         raw_text = getattr(response, "text", None)
         if isinstance(raw_text, str) and raw_text.strip():
-            return validar_json_extracao(raw_text)
+            return validar_json_extracao(raw_text, allow_incomplete=True)
 
         parsed = getattr(response, "parsed", None)
         if parsed is not None:
             data = parsed.model_dump() if hasattr(parsed, "model_dump") else dict(parsed)
-            return validar_json_extracao(data)
+            return validar_json_extracao(data, allow_incomplete=True)
 
         raise ExtractionValidationError("Gemini retornou resposta vazia")
 

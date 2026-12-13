@@ -26,6 +26,7 @@ from domain.entidades import (
     Parceiro,
     Perda,
     Venda,
+    normalizar_unidade,
 )
 from domain.fiado import calcular_fiado
 from domain.matching import encontrar_parceiro, normalizar_nome
@@ -41,7 +42,7 @@ from functions.common.gemini_extractor import (
     validar_json_extracao,
 )
 from functions.common.ids import build_appwrite_id
-from functions.common.money import formatar_centavos_brl
+from functions.common.money import formatar_centavos_brl, parse_brl_para_centavos
 from functions.resumo_noturno.summary import (
     _BRT,
     ItemDia,
@@ -429,7 +430,7 @@ def _formatar_confirmacao_uma_linha(
     nota_saldo: str | None = None,
 ) -> str:
     tipo = extracao.tipo
-    un = (unidade or extracao.unidade or "").strip() or "un"
+    un = normalizar_unidade(unidade) or normalizar_unidade(extracao.unidade) or "un"
     alerta = f"⚠️ *Atenção ({motivo_alerta})!* " if motivo_alerta else ""
 
     if tipo in {"compra", "venda"}:
@@ -628,6 +629,173 @@ def _salvar_rascunho_parceiro(
     )
 
 
+def _verificar_valores_faltantes(extracao: ExtracaoResultado) -> str | None:
+    """Retorna pergunta ao usuário se faltarem valores numéricos obrigatórios no lançamento."""
+    tipo = extracao.tipo
+    if tipo in {"compra", "venda"}:
+        acao_lbl = "compra" if tipo == "compra" else "venda"
+        parceiro_lbl = (
+            f" ({extracao.parceiro_nome.strip()})"
+            if extracao.parceiro_nome and extracao.parceiro_nome.strip()
+            else ""
+        )
+        if not extracao.itens:
+            return (
+                f"Quais foram a quantidade e o preço unitário dessa {acao_lbl}{parceiro_lbl}?\n"
+                "_Ex.: `300 a 3,50`_"
+            )
+        falta_qtd = any(item.quantidade is None for item in extracao.itens)
+        falta_preco = any(item.preco_unit_centavos is None for item in extracao.itens)
+        if falta_qtd and falta_preco:
+            return (
+                f"Quais foram a quantidade e o preço unitário dessa {acao_lbl}{parceiro_lbl}?\n"
+                "_Ex.: `300 a 3,50`_"
+            )
+        if falta_qtd:
+            return f"Qual foi a quantidade dessa {acao_lbl}{parceiro_lbl}?"
+        if falta_preco:
+            item0 = extracao.itens[0]
+            prod = (item0.produto or "").strip()
+            un = normalizar_unidade(extracao.unidade)
+            qtd_desc = f"{item0.quantidade}"
+            if prod:
+                qtd_desc = f"{qtd_desc} {prod}"
+            elif un:
+                qtd_desc = f"{qtd_desc} {un}"
+            return (
+                f"Qual foi o preço unitário (ou valor total) dessa {acao_lbl} "
+                f"de *{qtd_desc}*{parceiro_lbl}?\n"
+                "_Ex.: `3,50` por unidade ou `1050 total`_"
+            )
+        return None
+
+    if tipo == "perda":
+        if not extracao.itens or any(item.quantidade is None for item in extracao.itens):
+            return "Qual foi a quantidade da perda?"
+        return None
+
+    if tipo in {"gasto", "pagamento"}:
+        has_top = extracao.valor_centavos is not None
+        has_itens = bool(extracao.itens) and all(
+            item.valor_centavos is not None for item in extracao.itens
+        )
+        if not has_top and not has_itens:
+            lbl = "gasto" if tipo == "gasto" else "pagamento"
+            return f"Qual foi o valor desse {lbl}?"
+        return None
+
+    return None
+
+
+def _mesclar_extracao_valores(
+    raw_dict: dict[str, Any],
+    nova: ExtracaoResultado,
+) -> dict[str, Any]:
+    """Mescla campos numéricos recém-extraídos em um rascunho incompleto."""
+    atualizado = dict(raw_dict)
+    tipo = str(atualizado.get("tipo") or "")
+    itens_atuais = [dict(it) for it in (atualizado.get("itens") or [])]
+
+    if tipo in {"compra", "venda", "perda"}:
+        if not itens_atuais and nova.itens:
+            itens_atuais = [
+                {
+                    "produto": it.produto,
+                    "quantidade": it.quantidade,
+                    "preco_unit_centavos": it.preco_unit_centavos,
+                    "valor_centavos": it.valor_centavos,
+                }
+                for it in nova.itens
+            ]
+        elif itens_atuais and nova.itens:
+            for idx, it_atual in enumerate(itens_atuais):
+                it_novo = nova.itens[idx] if idx < len(nova.itens) else nova.itens[0]
+                if it_atual.get("quantidade") is None and it_novo.quantidade is not None:
+                    it_atual["quantidade"] = it_novo.quantidade
+                if (
+                    it_atual.get("preco_unit_centavos") is None
+                    and it_novo.preco_unit_centavos is not None
+                ):
+                    it_atual["preco_unit_centavos"] = it_novo.preco_unit_centavos
+                if (
+                    it_atual.get("valor_centavos") is None
+                    and it_novo.valor_centavos is not None
+                ):
+                    it_atual["valor_centavos"] = it_novo.valor_centavos
+        elif itens_atuais and nova.valor_centavos is not None:
+            for it_atual in itens_atuais:
+                if it_atual.get("preco_unit_centavos") is None:
+                    it_atual["preco_unit_centavos"] = nova.valor_centavos
+        atualizado["itens"] = itens_atuais
+
+    elif tipo in {"gasto", "pagamento"}:
+        if atualizado.get("valor_centavos") is None:
+            if nova.valor_centavos is not None:
+                atualizado["valor_centavos"] = nova.valor_centavos
+            elif nova.itens and nova.itens[0].valor_centavos is not None:
+                atualizado["valor_centavos"] = nova.itens[0].valor_centavos
+            elif nova.itens and nova.itens[0].preco_unit_centavos is not None:
+                atualizado["valor_centavos"] = nova.itens[0].preco_unit_centavos
+
+    if not atualizado.get("parceiro_nome") and nova.parceiro_nome:
+        atualizado["parceiro_nome"] = nova.parceiro_nome
+    if atualizado.get("valor_pago_centavos") is None and nova.valor_pago_centavos is not None:
+        atualizado["valor_pago_centavos"] = nova.valor_pago_centavos
+    return atualizado
+
+
+def _aplicar_texto_valores(
+    raw_dict: dict[str, Any],
+    texto: str,
+    gemini: Any,
+) -> dict[str, Any] | None:
+    """Tenta preencher valores faltantes a partir de uma resposta curta ou via LLM."""
+    atualizado = dict(raw_dict)
+    tipo = str(atualizado.get("tipo") or "")
+    itens = [dict(it) for it in (atualizado.get("itens") or [])]
+
+    if tipo in {"compra", "venda"} and itens:
+        falta_qtd = any(it.get("quantidade") is None for it in itens)
+        falta_preco = any(it.get("preco_unit_centavos") is None for it in itens)
+        if not falta_qtd and falta_preco:
+            centavos = parse_brl_para_centavos(texto)
+            if centavos is not None and centavos >= 0:
+                eh_total = "total" in texto.lower()
+                for it in itens:
+                    if it.get("preco_unit_centavos") is None:
+                        qtd = int(it["quantidade"])
+                        it["preco_unit_centavos"] = (
+                            div_arred(centavos, qtd) if eh_total and qtd > 0 else centavos
+                        )
+                atualizado["itens"] = itens
+                return atualizado
+
+    if tipo in {"gasto", "pagamento"} and atualizado.get("valor_centavos") is None:
+        centavos = parse_brl_para_centavos(texto)
+        if centavos is not None and centavos >= 0:
+            atualizado["valor_centavos"] = centavos
+            return atualizado
+
+    if tipo == "perda":
+        limpo = texto.strip()
+        if limpo.isdigit() and int(limpo) > 0:
+            atualizado["itens"] = [
+                {
+                    "produto": itens[0].get("produto") if itens else None,
+                    "quantidade": int(limpo),
+                    "preco_unit_centavos": None,
+                    "valor_centavos": None,
+                }
+            ]
+            return atualizado
+
+    try:
+        nova_extracao = gemini.extract_from_text(texto)
+    except ExtractionValidationError:
+        return None
+    return _mesclar_extracao_valores(atualizado, nova_extracao)
+
+
 def _cadastrar_parceiro(
     repo: Any,
     owner_id: str,
@@ -713,7 +881,7 @@ def _formatar_card_viagem(viagem: dict[str, Any], metricas: MetricasViagem) -> s
     origem = viagem.get("origem") or "Viagem"
     data_v = (viagem.get("data") or "").strip()
     produto = (viagem.get("produto") or "").strip()
-    unidade = (viagem.get("unidade") or "").strip() or "un"
+    unidade = normalizar_unidade(viagem.get("unidade")) or "un"
     resumo = metricas.resumo
 
     linhas: list[str] = [f"📊 *Resumo da viagem ({origem})*"]
@@ -1039,10 +1207,10 @@ def _atualizar_produto_unidade_viagem(
     viagem_id = str(viagem["$id"])
     updates: dict[str, Any] = {}
     novo_produto = _extrair_produto_principal(extracao)
-    nova_unidade = (extracao.unidade or "").strip() or None
+    nova_unidade = normalizar_unidade(extracao.unidade)
     if not (viagem.get("produto") or "").strip() and novo_produto:
         updates["produto"] = novo_produto
-    if not (viagem.get("unidade") or "").strip() and nova_unidade:
+    if not normalizar_unidade(viagem.get("unidade")) and nova_unidade:
         updates["unidade"] = nova_unidade
     if updates:
         return repo.update_record("viagem", viagem_id, updates)
@@ -1068,7 +1236,7 @@ def _criar_viagem(
             "data": _data_brt_iso(now_iso),
             "origem": origem,
             "produto": produto,
-            "unidade": unidade,
+            "unidade": normalizar_unidade(unidade),
             "status": VIAGEM_ABERTA,
         },
     )
@@ -1334,7 +1502,9 @@ def _finalizar_lancamento(
             nota_saldo_pagamento = "(_conta quitada!_)"
 
     unidade_exib = (
-        (viagem.get("unidade") if viagem else None) or extracao.unidade or None
+        normalizar_unidade(viagem.get("unidade") if viagem else None)
+        or normalizar_unidade(extracao.unidade)
+        or None
     )
     nome_exibicao = parceiro.nome if parceiro else extracao.parceiro_nome
     mensagem = _formatar_confirmacao_uma_linha(
@@ -1484,7 +1654,7 @@ def _processar_lancamento_com_parceiro(
     # tipo == "compra"
     viagem = repo.get_viagem_aberta(owner_id)
     novo_produto = _extrair_produto_principal(extracao)
-    nova_unidade = (extracao.unidade or "").strip() or None
+    nova_unidade = normalizar_unidade(extracao.unidade)
 
     if viagem is None:
         origem_auto = _origem_padrao_brt(now_iso)
@@ -1719,7 +1889,7 @@ def _processar_encerrar_viagem(
         return {"ok": True, "action": "no_open_trip", "message": msg}
 
     viagem_id = str(viagem["$id"])
-    unidade = (viagem.get("unidade") or "").strip() or "un"
+    unidade = normalizar_unidade(viagem.get("unidade")) or "un"
     metricas = _calcular_metricas_repo(repo, owner_id, viagem_id=viagem_id)
     card = _formatar_card_viagem(viagem, metricas)
 
@@ -2325,6 +2495,22 @@ def _despachar_extracao_ociosa(
         evolution.send_text(owner_id, _MSG_DESCONHECIDO)
         return {"ok": True, "action": "unknown_intent", "message": _MSG_DESCONHECIDO}
 
+    pergunta_valores = _verificar_valores_faltantes(extracao)
+    if pergunta_valores is not None:
+        _salvar_rascunho_generico(
+            repo=repo,
+            owner_id=owner_id,
+            mensagem_id=mensagem_id,
+            payload={
+                "_acao": "completar_valores",
+                "extracao": _extracao_to_dict(extracao),
+            },
+            transcricao=extracao.transcricao or texto_original or "",
+            now_iso=now_iso,
+        )
+        evolution.send_text(owner_id, pergunta_valores)
+        return {"ok": True, "action": "asked_values", "question": pergunta_valores}
+
     parceiro, pergunta = _resolver_parceiro(repo, owner_id, extracao)
     if pergunta is not None:
         _salvar_rascunho_parceiro(
@@ -2635,6 +2821,73 @@ def processar_mensagem(
                     now_iso=agora,
                     viagem=nova_viagem,
                     prefixo_msg=f"🚚 *Viagem aberta ({origem_escolhida})!*",
+                )
+
+            if not refs_anteriores and acao == "completar_valores":
+                raw_rascunho = dict(json_anterior.get("extracao") or {})
+                merged = _aplicar_texto_valores(raw_rascunho, texto, gemini)
+                if merged is None:
+                    evolution.send_text(owner_id, _MSG_AGUARDANDO_LEMBRETE)
+                    return {
+                        "ok": True,
+                        "action": "pending_reminder",
+                        "lancamento_raw_id": raw_id_anterior,
+                        "message": _MSG_AGUARDANDO_LEMBRETE,
+                    }
+                extracao_atualizada = validar_json_extracao(
+                    merged, allow_incomplete=True
+                )
+                pergunta_restante = _verificar_valores_faltantes(extracao_atualizada)
+                if pergunta_restante is not None:
+                    repo.update_record(
+                        "lancamento_raw",
+                        raw_id_anterior,
+                        {
+                            "json_llm": json.dumps(
+                                {
+                                    "_acao": "completar_valores",
+                                    "extracao": _extracao_to_dict(extracao_atualizada),
+                                },
+                                ensure_ascii=False,
+                            )
+                        },
+                    )
+                    repo.upsert_conversa(
+                        owner_id, ESTADO_AGUARDANDO, raw_id_anterior, agora
+                    )
+                    evolution.send_text(owner_id, pergunta_restante)
+                    return {
+                        "ok": True,
+                        "action": "asked_values",
+                        "question": pergunta_restante,
+                    }
+
+                _atualizar_status_lancamento_raw(repo, raw_id_anterior, CANCELADO)
+                repo.upsert_conversa(owner_id, ESTADO_OCIOSA, None, agora)
+                texto_orig = raw_doc_anterior.get("transcricao") or texto
+                parceiro, pergunta = _resolver_parceiro(
+                    repo, owner_id, extracao_atualizada
+                )
+                if pergunta is not None:
+                    _salvar_rascunho_parceiro(
+                        repo=repo,
+                        owner_id=owner_id,
+                        mensagem_id=effective_msg_id,
+                        extracao=extracao_atualizada,
+                        texto_original=texto_orig,
+                        now_iso=agora,
+                    )
+                    evolution.send_text(owner_id, pergunta)
+                    return {"ok": True, "action": "asked_partner", "question": pergunta}
+                return _processar_lancamento_com_parceiro(
+                    repo,
+                    evolution,
+                    owner_id=owner_id,
+                    mensagem_id=effective_msg_id,
+                    parceiro=parceiro,
+                    extracao=extracao_atualizada,
+                    texto_original=texto_orig,
+                    now_iso=agora,
                 )
 
             if not refs_anteriores and not acao:

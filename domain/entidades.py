@@ -217,3 +217,13 @@ class Produto:
     nome: str
     unidade: str
     id: str | None = None
+
+
+def normalizar_unidade(unidade: str | None) -> str | None:
+    """Normaliza unidade de medida e descarta valores sem letras (ex.: '8000')."""
+    if unidade is None:
+        return None
+    limpa = " ".join(unidade.split()).strip()
+    if not limpa or not any(ch.isalpha() for ch in limpa):
+        return None
+    return limpa
